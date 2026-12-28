@@ -1,793 +1,122 @@
-
-const GameLists = window.HV_ARCHIVE;
-
-const ROLE_INFO={
- god:{name:'Бог',icon:'👑',file:'user/roles/god.png',rank:6,desc:'Супер-администратор: полный контроль над платформой.'},
- hunterio:{name:'Хантерио',icon:'🛡️',file:'user/roles/hunterio.png',rank:5,desc:'Администратор: управление контентом и рекомендациями.'},
- mudon:{name:'Мудон',icon:'✏️',file:'user/roles/mudon.png',rank:3,desc:'Редактор: редактирование контента.'},
- bread:{name:'Хлеб',icon:'🍞',file:'user/roles/bread.png',rank:2,desc:'Пользователь.'},
- leps:{name:'Лепс',icon:'👁️',file:'user/roles/leps.png',rank:1,desc:'Гостевой аккаунт.'},
- demon:{name:'Демон',icon:'⛔',file:'user/roles/demon.png',rank:0,desc:'Заблокированный аккаунт.'}
+const C=window.HV_CONFIG,$=id=>document.getElementById(id);
+const ready=!C.url.includes('ТВОЙ')&&window.supabase;
+const sb=ready?supabase.createClient(C.url,C.key):null;
+const MAIL='@mistermab2004-oss.github.io';
+const ROLES={god:['Бог','👑'],hunterio:['Хантерио','🛡️'],mudon:['Мудон','✏️'],bread:['Хлеб','🍞'],leps:['Лепс','👁️'],demon:['Демон','⛔']};
+const CATS=[['passed','🎮 Пройденные'],['party','🌙 На вечерок'],['unpassed','🕹️ Не пройденные'],['debts','📌 Долги'],['reactions','🎬 Реакции'],['fnf','🎵 ФНФ'],['mods','🧩 Моды'],['comics','📖 Комиксы'],['abandoned','🗑️ Заброшенные'],['unlikely','🤔 Врядли'],['other','📦 Другое'],['recommendations','⭐ Рекомендации']];
+const SUBS={debts:{debts:'Долги',mabs:'Поиграть с Мабом',toch:'Точно'},reactions:{toFilm:'Надо снять',filmed:'Отснятые',toPodd:'Для стрима',abandoned:'Заброшенные реакции'},other:{castle:'Замок',characters:'Персонажи',hunterTries:'Хантер пробует',cities:'Города',gratitude:'Благодарности',films:'Фильмы',interesting:'Самое интересное',prazdnik:'Новый Год',doso:'Достопримечательности',otherActivity:'Другая деятельность'},recommendations:{game:'Игры',reaction:'Реакции'}};
+const STAT=[['Жду','#ffd166'],['В процессе','#4cc9f0'],['Огонь','#ff6b35'],['Готово','#36c98f'],['Пауза','#b388ff'],['Отмена','#ff4d5e']];
+const MOODS={online:['В сети','#36c98f'],play:['Играю','#4cc9f0'],stream:['Стримлю','#b388ff'],busy:['Занят','#ff4d5e'],away:['Отошёл','#ffd166']};
+const HOL={newyear:['🎄','Новый год','Долги в подарок не принимаются!'],halloween:['🎃','Хэллоуин','Заброшенные игры восстают из мёртвых…'],teacher:['📚','День учителя','Кто не прошёл — тому двойка.'],september:['🎒','1 сентября','Домашка: закрыть один долг.'],march:['🌷','8 марта','Всем цветы и по сердечку на постер!'],birthday:['🎂','День создателя','Создатель сегодня всегда прав.'],streamer:['🎙️','День стримера','Чат, мы в эфире!'],may:['🕊️','9 мая','Помним и чтим.'],space:['🚀','День космонавтики','Поехали!']};
+let me=null,items=[],favs=new Set(),cfg={},sub='',search='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const url=u=>/^(https?:|data:image\/|user\/)/i.test(u||'')?esc(u):'';
+const role=()=>me?.role||'guest',edit=()=>['god','hunterio','mudon'].includes(role()),act=()=>edit()||role()==='bread',rec=()=>['god','mudon','bread','leps'].includes(role());
+const NOIMG="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#232b3a"/><text x="100" y="155" fill="#aab5c8" text-anchor="middle" font-family="sans-serif">Упс тут Пусто</text></svg>');
+const img=(src,cls)=>`<img class="${cls}" src="${url(src)||NOIMG}" onerror="this.onerror=null;this.src=NOIMG">`;
+const ava=p=>img(p?.avatar||C.avatars[0],'avatar big');
+const badge=r=>`<span class="rolepill">${img(cfg.icons?.[r]||`user/roles/${r}.png`,'roleicon')}${ROLES[r][0]}</span>`;
+const glow=(t,c)=>`<span class="glow" style="--c:${/^#[0-9a-f]{6}$/i.test(c)?c:'#9ba7bb'}">${esc(t)}</span>`;
+const btn=(t,a,c='')=>`<button class="btn ${c}" data-a="${esc(a)}">${t}</button>`;
+function toast(t){const n=document.createElement('div');n.className='toast';n.textContent=t;document.body.append(n);setTimeout(()=>n.remove(),3500)}
+async function q(p){const{data,error}=await p;if(error){toast(error.message);throw error}return data}
+const modal=h=>{$('modal').innerHTML=h;$('modalBack').classList.add('show')},closeModal=()=>$('modalBack').classList.remove('show');
+function form(title,fields,done){modal(`<h2>${title}</h2><form class="formgrid">${fields}<button class="btn primary">Готово</button></form>`);$('modal').querySelector('form').onsubmit=async e=>{e.preventDefault();await done(Object.fromEntries(new FormData(e.target)));closeModal();route()}}
+const inp=(n,l,v='',x='')=>`<label class="label">${l}<input name="${n}" value="${esc(v)}" ${x}></label>`;
+const sel=(n,l,o,v)=>`<label class="label">${l}<select name="${n}">${Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('')}</select></label>`;
+async function picture(file,size=300){if(!file?.size)return '';if(file.type==='image/gif'){if(file.size>200000){toast('GIF больше 200 КБ');return ''}return new Promise(r=>{const f=new FileReader;f.onload=()=>r(f.result);f.readAsDataURL(file)})}
+ const b=await createImageBitmap(file),k=Math.min(1,size/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/webp',.82)}
+async function autoPoster(link){let m;if(m=link.match(/store\.steampowered\.com\/app\/(\d+)/))return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${m[1]}/library_600x900.jpg`;
+ if(m=link.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/))return `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg`;
+ try{const j=await(await fetch('https://api.microlink.io/?url='+encodeURIComponent(link))).json();return j.data?.image?.url||''}catch{return ''}}
+async function load(){if(!sb){const d=window.HV_ARCHIVE;items=[];for(const[cat,v]of Object.entries(d))for(const[s,l]of Object.entries(Array.isArray(v)?{'':v}:v))l.forEach((x,i)=>items.push({...x,id:cat+s+i,cat,sub:s,type:cat==='reactions'?'reaction':'game'}));return}
+ const{data:{session}}=await sb.auth.getSession();
+ me=session?(await q(sb.from('profiles').select().eq('id',session.user.id).maybeSingle())):null;
+ items=await q(sb.from('items').select().order('created_at'));
+ cfg=Object.fromEntries((await q(sb.from('settings').select())).map(r=>[r.key,r.value]));
+ favs=new Set(me?(await q(sb.from('favorites').select('item_id'))).map(r=>r.item_id):[])}
+function card(x){const a=(t,n,c)=>btn(t,n+':'+x.id,c);let b='';
+ if(x.pending){if(edit())b=a('Согласиться','approve','good')+a('Отказать','del','danger')}
+ else if(act())b={unpassed:a('Пройдено','move.passed','good')+a('Заброшено','move.abandoned','danger'),debts:a('Отправить','send')+a('Заброшено','move.abandoned','danger'),unlikely:a('Долг','move.debts'),reactions:x.sub==='abandoned'?a('Реабилитация','rehab','good'):a('Посмотрено','move.filmed','good')+a('Заброшено','move.abandoned','danger'),abandoned:a('Реабилитация','rehab','good')}[x.cat]||'';
+ if(edit())b+=a('✎','edit');
+ const status=['fnf','mods','comics','reactions'].includes(x.cat)&&(x.status||act())?`<button class="posterbadge" data-a="status:${x.id}">${glow(x.status||'Статус ✎',x.color)}</button>`:'';
+ const pic=img(x.poster,'poster'),link=url(x.link);
+ return `<article class="card"><div class="posterwrap">${link?`<a href="${link}" target="_blank" rel="noopener">${pic}</a>`:pic}<button class="heart ${favs.has(x.id)?'on':''}" data-a="fav:${x.id}">${favs.has(x.id)?'♥':'♡'}</button>${status}</div><div class="cardbody"><div class="cardtitle">${esc(x.title)}</div><div class="cardmeta">${x.type==='reaction'?'Реакция':'Игра'} · ${esc(x.added_name||'Архив')}</div></div><div class="cardactions">${b}</div></article>`}
+const grid=l=>l.length?`<div class="grid">${l.map(card).join('')}</div>`:'<div class="empty">Упс тут Пусто</div>';
+const need=()=>me?'':'<div class="panel">Сначала <a href="#/login">войди</a> или <a href="#/register">зарегистрируйся</a>.</div>';
+const PAGES={
+ lib(cat){const s=SUBS[cat];if(s&&!(sub in s))sub=Object.keys(s)[0];
+  const list=items.filter(x=>x.cat===cat&&(!s||(cat==='recommendations'?x.type:x.sub)===sub)&&x.title.toLowerCase().includes(search.toLowerCase()));
+  const count=t=>items.filter(x=>x.cat==='reactions'&&x.sub===t).length;
+  return [CATS.find(c=>c[0]===cat)[1],`<div class="toolbar"><input id="search" placeholder="Поиск..." value="${esc(search)}">${edit()&&cat!=='recommendations'?btn('＋ Добавить','add:'+cat,'primary'):''}</div>${s?`<div class="tabsrow">${Object.entries(s).map(([k,n])=>`<button class="subtab ${k===sub?'active':''}" data-a="sub:${k}">${n}</button>`).join('')}</div>`:''}${cat==='reactions'?`<p class="muted">Надо снять: ${count('toFilm')} · Отснято: ${count('filmed')}</p>`:''}${cat==='recommendations'?(rec()?'<div class="recommend-empty" data-a="recommend"><div><div class="plus">＋</div><b>Добавить рекомендацию</b></div></div><br>':''):''}<div id="list">${grid(list)}</div>`]},
+ login:()=>auth(false),register:()=>auth(true),
+ profile:async()=>{if(!me)return['Профиль',need()];const p=await q(sb.from('personal').select());const m=MOODS[me.mood]||MOODS.online;
+  return['Профиль',`<div class="panel">${ava(me)}<h2>${esc(me.name)}</h2>${badge(me.role)} ${glow(me.status||m[0],m[1])}<div class="actions">${btn('Изменить','me')}</div></div><h3>Мои списки (видишь только ты)</h3>${btn('＋ Игра или видео','mine')}<div class="grid">${p.map(x=>`<article class="card"><a href="${url(x.link)||'#/profile'}" target="_blank" rel="noopener">${img(x.poster,'poster')}</a><div class="cardbody">${esc(x.title)}</div><div class="cardactions">${btn('Удалить','unmine:'+x.id,'danger')}</div></article>`).join('')}</div>`]},
+ games:()=>['Любимые игры',need()||grid(items.filter(x=>favs.has(x.id)&&x.type==='game'))],
+ videos:()=>['Любимые реакции',need()||grid(items.filter(x=>favs.has(x.id)&&x.type==='reaction'))],
+ users:()=>people(false),friends:()=>people(true),
+ history:async()=>{const h=sb?await q(sb.from('history').select().order('at',{ascending:false}).limit(200)):[];const n={};h.forEach(r=>n[r.who]=(n[r.who]||0)+1);
+  return['Кто что менял',`<p>${Object.entries(n).map(([w,c])=>`<span class="rolepill">${esc(w)}: ${c}</span>`).join(' ')}</p>${h.map(r=>`<div class="notice"><b>${esc(r.who)}</b> ${esc(r.action)} «${esc(r.title)}» <span class="muted">${esc(r.details)} · ${new Date(r.at).toLocaleString('ru')}</span></div>`).join('')||'<div class="empty">Изменений пока нет</div>'}`]},
+ settings:()=>['Настройки',`<div class="panel"><h3>Праздничный стиль (только у тебя)</h3>${btn('Авто по дате','theme:')}${btn('Обычный','theme:none')}${Object.entries(HOL).map(([k,h])=>btn(h[0]+' '+h[1],'theme:'+k)).join('')}</div>`],
+ admin:async()=>{if(role()!=='god')return['Управление','<div class="empty">Только для Бога</div>'];const u=await q(sb.from('profiles').select().order('login'));
+  return['Управление аккаунтами',u.map(p=>`<div class="notice row">${ava(p)}<b>${esc(p.name)}</b> @${esc(p.login)} ${badge(p.role)}${btn('Изменить','user:'+p.id)}${p.id!==me.id?btn('Удалить','kill:'+p.id,'danger'):''}</div>`).join('')+'<h3>Мини-иконки ролей</h3>'+Object.keys(ROLES).map(r=>badge(r)+btn('PNG/GIF','icon:'+r)).join(' ')]}
 };
-const HOLIDAYS={
- newyear:{label:'Новый год',phrase:'Список подарков загружен. Дед Мороз уже проверяет библиотеку.',emoji:'🎄'},
- halloween:{label:'Хэллоуин',phrase:'Некоторые игры сегодня сами выбирают тебя. Не открывай подозрительные ссылки.',emoji:'🎃'},
- teacher:{label:'День учителя',phrase:'Сегодня даже список долгов выставляет оценки.',emoji:'📚'},
- september:{label:'1 сентября',phrase:'Новый сезон, новые планы и старые долги.',emoji:'🎒'},
- march:{label:'8 марта',phrase:'Цветы всем, а постеры — в избранное.',emoji:'🌷'},
- birthday:{label:'21 мая · День создателя',phrase:'Создатель сегодня принимает поздравления и новые идеи.',emoji:'🎂'},
- streamer:{label:'13 июля · День стримера',phrase:'Микрофон проверен. Чат готов. Контент ждёт.',emoji:'🎙️'},
- may:{label:'9 мая',phrase:'День памяти и уважения. Помним историю.',emoji:'🕊️'},
- space:{label:'День космонавтики',phrase:'Библиотека вышла на орбиту. Следующая остановка — космос.',emoji:'🚀'}
-};
-const CATS=[
- ['passed','Пройденные','🎮'],['party','На вечерок','🌙'],['unpassed','Не пройденные','🕹️'],['debts','Долги','📌'],['reactions','Реакции','🎬'],['fnf','ФНФ','🎵'],['mods','Моды','🧩'],['comics','Комиксы','📖'],['abandoned','Заброшенные','🗑️'],['unlikely','Врядли','🤔'],['other','Другое','📦'],['recommendations','Рекомендации','⭐']
-];
-const SUBS={debts:[['debts','Долги'],['mabs','Поиграть с Мабом'],['toch','Точно']],reactions:[['toFilm','Надо снять'],['filmed','Отснятые'],['toPodd','Для Стрима'],['abandoned','Заброшенные реакции']],other:[['castle','Замок'],['characters','Персонажи'],['hunterTries','Хантер пробует'],['cities','Города'],['gratitude','Благодарности'],['films','Фильмы'],['interesting','Самое интересное'],['prazdnik','Новый Год'],['doso','Достопримечательности'],['otherActivity','Другая деятельность']],recommendations:[['games','Игры'],['videos','Реакции']]};
-function pack(list,type,cat,sub=''){return (list||[]).map((x,i)=>({...x,id:x.id||`${cat}-${sub||'main'}-${i}`,type,sub,addedBy:'Архив'}))}
-const seed={
- passed:pack(GameLists.passed,'game','passed'),party:pack(GameLists.party,'game','party'),unpassed:pack(GameLists.unpassed,'game','unpassed'),
- debts:[...pack(GameLists.debts.debts,'game','debts','debts'),...pack(GameLists.debts.mabs,'game','debts','mabs'),...pack(GameLists.debts.toch,'game','debts','toch')],
- reactions:[...pack(GameLists.reactions.toFilm,'reaction','reactions','toFilm'),...pack(GameLists.reactions.filmed,'reaction','reactions','filmed'),...pack(GameLists.reactions.toPodd,'reaction','reactions','toPodd')],
- fnf:pack(GameLists.fnf,'game','fnf'),mods:pack(GameLists.mods,'game','mods'),comics:pack(GameLists.comics,'game','comics'),
- abandoned:pack(GameLists.abandoned,'game','abandoned'),unlikely:pack(GameLists.unlikely,'game','unlikely'),
- other:Object.entries(GameLists.other).flatMap(([sub,items])=>pack(items,'game','other',sub)),recommendations:[
-  ['games','Игры'],
-  ['videos','Реакции']
-]
-};
-const STORAGE='hunterio-vibe-v2';
-let db=loadDB(),currentCat='passed',currentSub='',currentUser=null,currentPage=document.body.dataset.page||'library',searchText='';
-function loadDB(){try{let x=JSON.parse(localStorage.getItem(STORAGE));if(x)return x}catch(e){}return {users:[{id:'u-god',login:'Bog',password:'god12345',role:'god',name:'Бог',avatar:'',favorites:[],personalGames:[],created:Date.now()}],items:seed};}
-function save(){localStorage.setItem(STORAGE,JSON.stringify(db))}
-function loadSession(){try{const id=localStorage.getItem('hv-session');return db.users.find(u=>u.id===id)||null}catch(e){return null}}
-function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function roleBadge(role){let r=ROLE_INFO[role]||ROLE_INFO.bread;let base=currentPage==='admin'?'../':'';return `<span class="rolepill"><img class="roleicon" src="${base}${esc(r.file)}" onerror="this.outerHTML='${r.icon}'">${r.name}</span>`}
-function canEdit(){return !!currentUser&&['god','hunterio','mudon'].includes(currentUser.role)}
-function isGod(){return currentUser?.role==='god'}
-function isHunter(){return currentUser?.role==='hunterio'}
-function canRecommend(){return !!currentUser&&currentUser.role!=='hunterio'&&currentUser.role!=='demon'}
-function canAct(){return !!currentUser&&currentUser.role!=='leps'&&currentUser.role!=='demon'}
-function allItems(){return Object.values(db.items).flat()}
-function showPage(page){
- const base=currentPage==='admin'?'../':'';const routes={library:base+'index.html',login:base+'login.html',register:base+'register.html',profile:base+'profile.html',favorites:base+'favorites.html',settings:base+'settings.html',admin:base+'admin/accounts.html'};
- location.href=routes[page]||base+'index.html';
-}
-function openModal(markup){document.getElementById('modal').innerHTML=markup;document.getElementById('modalBack').classList.add('show')}
-function closeModal(){document.getElementById('modalBack').classList.remove('show')}
-function toast(msg){let n=document.createElement('div');n.textContent=msg;n.style='position:fixed;bottom:20px;right:20px;z-index:100;background:#27344a;border:1px solid #60718e;padding:12px 16px;border-radius:12px;box-shadow:0 10px 30px #0009';document.body.append(n);setTimeout(()=>n.remove(),2400)}
-function renderNav(){
-  const base = currentPage === 'admin' ? '../' : '';
-
-  document.getElementById('nav').innerHTML = CATS.map(([k,n,ic]) => `
-    <a
-      class="tab ${currentPage === 'library' && currentCat === k ? 'active' : ''}"
-      href="${base}index.html#${k}"
-      onclick="
-        if(currentPage === 'library'){
-          event.preventDefault();
-          localStorage.setItem('hv-category','${k}');
-          history.replaceState(null,'','#${k}');
-          goCat('${k}');
-        } else {
-          localStorage.setItem('hv-category','${k}');
-        }
-      "
-    >
-      ${ic} ${n}
-      <span class="count">${(db.items[k] || []).length}</span>
-    </a>
-  `).join('');
-}function goCat(k){currentCat=k;currentSub=SUBS[k]?.[0]?.[0]||'';currentPage='library';render()}
-function setSub(k){currentSub=k;render()}
-function render(){renderNav();const title=document.getElementById('pageTitle'),desc=document.getElementById('pageDesc'),icon=document.getElementById('heroIcon'),c=document.getElementById('content');
-if(currentPage==='library'){let cat=CATS.find(x=>x[0]===currentCat);title.textContent=cat?.[1]||'Библиотека';desc.textContent=currentCat==='recommendations'?'Предложения сообщества. Добавляйте игры и реакции на общий просмотр.':'Общий список Хантарио Вайб — изменения видны в этой браузерной версии.';icon.textContent=cat?.[2]||'✦';renderLibrary(c)}
-else if(currentPage==='profile'){title.textContent='Профиль';desc.textContent='Ваш аккаунт и персональные настройки.';icon.textContent='◉';renderProfile(c)}
-else if(currentPage==='favorites'){title.textContent='Избранное';desc.textContent='Личные любимые игры и реакции.';icon.textContent='♥';renderFavorites(c)}
-else if(currentPage==='admin'){title.textContent='Управление аккаунтами';desc.textContent='Панель супер-администратора.';icon.textContent='⚙';renderAdmin(c)}
-else if(currentPage==='settings'){title.textContent='Настройки';desc.textContent='Внешний вид и праздничные темы.';icon.textContent='⚙';renderSettings(c)}
-}
-
-
-function itemCard(item,cat,index){
-  let fav=currentUser?.favorites?.includes(item.id);
-  let buttons='';
-  let statusCats=['fnf','mods','comics','reactions'];
-
-  if(currentUser && currentUser.role!=='demon'){
-
-    if(cat==='recommendations' && item.decision==='pending'){
-      if(currentUser.role!=='hunterio'){
-        buttons=`
-          <button class="btn good" onclick="event.stopPropagation();decideRecommendation('${item.id}')">Согласиться</button>
-          <button class="btn danger" onclick="event.stopPropagation();rejectRecommendation('${item.id}')">Отказать</button>
-        `;
-      }
-    }
-
-    else if(cat==='unpassed'){
-      buttons=`
-        <button class="btn good" onclick="event.stopPropagation();moveItem('${item.id}','passed')">Пройдено</button>
-        <button class="btn danger" onclick="event.stopPropagation();moveItem('${item.id}','abandoned')">Заброшено</button>
-      `;
-    }
-
-    else if(cat==='debts'){
-      buttons=`
-        <button class="btn" onclick="event.stopPropagation();moveChoice('${item.id}')">Отправить</button>
-        <button class="btn danger" onclick="event.stopPropagation();moveItem('${item.id}','abandoned')">Заброшено</button>
-      `;
-    }
-
-    else if(cat==='unlikely'){
-      buttons=`
-        <button class="btn" onclick="event.stopPropagation();moveItem('${item.id}','debts')">Долг</button>
-      `;
-    }
-
-    else if(cat==='reactions'){
-      buttons=`
-        <button class="btn good" onclick="event.stopPropagation();reactionAction('${item.id}','filmed')">Посмотрено</button>
-        <button class="btn danger" onclick="event.stopPropagation();reactionAction('${item.id}','abandoned')">Заброшено</button>
-      `;
-    }
-
-    else if(cat==='abandoned'){
-      buttons=`
-        <button class="btn good" onclick="event.stopPropagation();rehabilitateItem('${item.id}')">Реабилитация</button>
-      `;
-    }
-
-    if(canEdit() && cat!=='recommendations'){
-      buttons+=`
-        <button class="btn" onclick="event.stopPropagation();editItem('${item.id}')">✎</button>
-      `;
-    }
-  }
-
-  let statusHTML='';
-
-  if(statusCats.includes(cat)){
-    statusHTML=`
-      <button class="posterbadge"
-        style="cursor:pointer;border:0"
-        onclick="event.stopPropagation();editStatus('${item.id}')"
-        title="Нажмите, чтобы изменить статус">
-        ${esc(item.statusLabel || 'Статус не задан')} ✎
-      </button>
-    `;
-  }
-
-  // Ссылка открывается только при нажатии на постер.
-  let link = (item.url || item.link || '').trim();
-
-  let posterHTML=`
-    <img class="poster"
-      src="${esc(item.poster||'')}"
-      onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 300 450%22%3E%3Crect width=%22300%22 height=%22450%22 fill=%22%23232b3a%22/%3E%3Ctext x=%22150%22 y=%22230%22 text-anchor=%22middle%22 fill=%22%23aab5c8%22 font-size=%2220%22%3EУпс тут Пусто%3C/text%3E%3C/svg%3E'">
-  `;
-
-  if(link){
-    posterHTML=`
-      <a class="posterlink"
-        href="${esc(link)}"
-        target="_blank"
-        rel="noopener noreferrer"
-        title="Открыть предмет">
-        ${posterHTML}
-      </a>
-    `;
-  }
-
-  return `
-    <article class="card">
-      <div class="posterwrap">
-
-        ${posterHTML}
-
-        <button class="heart ${fav?'on':''}"
-          title="В избранное"
-          onclick="event.stopPropagation();toggleFav('${item.id}')">
-          ${fav?'♥':'♡'}
-        </button>
-
-        ${statusHTML}
-        ${item.badge?`<span class="posterbadge">${esc(item.badge)}</span>`:''}
-
-      </div>
-
-      <div class="cardbody">
-        <div class="cardtitle">${esc(item.title)}</div>
-        <div class="cardmeta">
-          ${item.type==='reaction'?'Реакция':'Игра'} · ${esc(item.addedBy||'Архив')}
-        </div>
-      </div>
-
-      <div class="cardactions">${buttons}</div>
-    </article>
-  `;
-}
-
-
-function renderLibrary(c){
- let items=db.items[currentCat]||[];
-
-if(currentCat==='recommendations'){
-  let sub=currentSub||'games';
-  currentSub=sub;
-  items=items.filter(x=>
-    x.type===(sub==='games'?'game':'reaction')
-  );
-}
-else if(SUBS[currentCat]){
-  let sub=currentSub||SUBS[currentCat][0][0];
-  currentSub=sub;
-  items=items.filter(x=>x.sub===sub);
-}
-
-  if(searchText){
-    items=items.filter(x=>
-      x.title.toLowerCase().includes(searchText.toLowerCase())
-    );
-  }
-
-  let subhtml=SUBS[currentCat]?
-    `<div class="tabsrow">
-      ${SUBS[currentCat].map(([k,n])=>`
-        <button class="subtab ${currentSub===k?'active':''}"
-          onclick="setSub('${k}')">${n}</button>
-      `).join('')}
-    </div>`:'';
-
-  let recommendAdd=currentCat==='recommendations'?
-    `<div class="recommend-empty" onclick="openRecommend()">
-      <div>
-        <div class="plus">＋</div>
-        <b>Добавить рекомендацию</b>
-        <div class="muted">Предложить игру или реакцию</div>
-      </div>
-    </div>`:'';
-
-  // Счётчики реакций — отдельная строка над карточками.
-  let reactionStats=currentCat==='reactions'?
-    `<div class="reaction-stats">
-      <span>Надо посмотреть: ${db.reactionStats?.need??0}</span>
-      <span>Просмотрено: ${db.reactionStats?.watched??0}</span>
-
-      ${canEdit()?`
-        <button class="btn" onclick="editReactionStats()">
-          ✎ Изменить цифры
-        </button>
-      `:''}
-    </div>`:'';
-
-  c.innerHTML=`
-    <div class="sectionhead">
-      <h2>${CATS.find(x=>x[0]===currentCat)?.[1]||''}</h2>
-      <span class="muted">${items.length} элементов</span>
-    </div>
-
-    <div class="toolbar">
-      <input placeholder="Поиск по названию..."
-        value="${esc(searchText)}"
-        oninput="searchText=this.value;render()">
-
-      ${canEdit()&&currentCat!=='recommendations'?
-        `<button class="btn primary"
-          onclick="openAdd('${currentCat}')">＋ Добавить</button>`:''}
-    </div>
-
-    ${subhtml}
-    ${recommendAdd}
-    ${reactionStats}
-
-    ${items.length?
-      `<div class="grid">
-        ${items.map((x,i)=>itemCard(x,currentCat,i)).join('')}
-      </div>`:
-      `<div class="empty">
-        <div class="big">🗂️</div>
-        <b>Упс тут Пусто</b>
-        <div>В этой категории пока ничего нет.</div>
-      </div>`
-    }
-  `;
-}
-function moveChoice(id){
-  const choices=[
-    ['toch','Долги (Точно)'],
-    ['passed','Пройдено'],
-    ['unpassed','Не пройдено'],
-    ['party','На вечерок']
-  ];
-
-  openModal(`
-    <h2>Куда отправить?</h2>
-    <div class="formgrid">
-      ${choices.map(([k,n])=>`
-        <button class="btn"
-          onclick="moveItem('${id}','${k}');closeModal()">
-          ${n}
-        </button>
-      `).join('')}
-    </div>
-    <div class="actions">
-      <button class="btn" onclick="closeModal()">Отмена</button>
-    </div>
-  `);
-}
-function findItem(id){for(let [k,arr] of Object.entries(db.items)){let i=arr.findIndex(x=>x.id===id);if(i>=0)return {item:arr[i],key:k,index:i}}return null}
-function moveItem(id,to){
-  if(!canAct()) return toast('Недостаточно прав');
-
-  let f=findItem(id);
-  if(!f) return;
-
-  const item=f.item;
-
-  // Запоминаем, откуда элемент попал в заброшенные.
-  if(to==='abandoned'){
-    item.previousCategory=f.key;
-    item.previousSub=item.sub||'';
-  }
-
-  db.items[f.key].splice(f.index,1);
-
-  // Реакции остаются внутри категории Реакции.
-  if(item.type==='reaction'){
-    item.sub=to==='abandoned'?'abandoned':to;
-    item.statusLabel=item.statusLabel||'';
-    db.items.reactions.push(item);
-  }
-
-  // Игра в подкатегорию Долги (Точно).
-  else if(to==='toch'){
-    item.sub='toch';
-    item.status='toch';
-    db.items.debts.push(item);
-  }
-
-  else{
-    if(!db.items[to]) db.items[to]=[];
-
-    item.sub=to==='debts'?'debts':'';
-    item.status=to;
-    db.items[to].push(item);
-  }
-
-  save();
-  render();
-  toast('Элемент перемещён');
-}
-
-function reactionAction(id,to){
-  moveItem(id,to);
-}
-
-function rehabilitateItem(id){
-  if(!canAct()) return toast('Недостаточно прав');
-
-  let f=findItem(id);
-  if(!f || f.key!=='abandoned') return;
-
-  const item=f.item;
-
-  if(item.type==='reaction'){
-    db.items.abandoned.splice(f.index,1);
-    item.sub='toFilm';
-    db.items.reactions.push(item);
-
-    save();
-    render();
-    toast('Реакция возвращена в «Надо снять»');
-    return;
-  }
-
-  openModal(`
-    <h2>Реабилитация</h2>
-    <p class="muted">Куда вернуть игру?</p>
-
-    <div class="formgrid">
-      <button class="btn"
-        onclick="finishRehabilitation('${id}','debts')">
-        Долги
-      </button>
-
-      <button class="btn"
-        onclick="finishRehabilitation('${id}','unpassed')">
-        Не пройдено
-      </button>
-    </div>
-
-    <div class="actions">
-      <button class="btn" onclick="closeModal()">Отмена</button>
-    </div>
-  `);
-}
-
-function finishRehabilitation(id,to){
-  let f=findItem(id);
-
-  if(!f || f.key!=='abandoned') return;
-
-  let item=f.item;
-  db.items.abandoned.splice(f.index,1);
-
-  item.sub=to==='debts'?'debts':'';
-  item.status=to;
-
-  db.items[to].push(item);
-
-  save();
-  closeModal();
-  render();
-  toast('Элемент реабилитирован');
-}
-function decideRecommendation(id){
- if(!currentUser||currentUser.role==='hunterio')return toast('Недостаточно прав для проверки рекомендаций');
- let f=findItem(id);if(!f)return;
-function approveRecommendation(id,to){
-  let f=findItem(id);
-  if(!f) return;
-
-  let item=f.item;
-  db.items[f.key].splice(f.index,1);
-
-  if(item.type==='reaction'){
-    item.sub=to;
-    db.items.reactions.push(item);
-  }
-  else if(to==='toch'){
-    item.sub='toch';
-    db.items.debts.push(item);
-  }
-  else{
-    item.sub=to==='debts'?'debts':'';
-    db.items[to].push(item);
-  }
-
-  item.decision='approved';
-
-  save();
-  closeModal();
-  render();
-  toast('Рекомендация добавлена в список');
-}
-}
-function approveRecommendation(id,to){
- let f=findItem(id);if(!f)return;let item=f.item;db.items[f.key].splice(f.index,1);
- if(item.type==='reaction'){item.sub=to;item.status=to;db.items.reactions.push(item)}else{if(!db.items[to])db.items[to]=[];item.status=to;db.items[to].push(item)}item.decision='approved';save();closeModal();render();toast('Рекомендация добавлена в список');
-}
-function rejectRecommendation(id){let f=findItem(id);if(!f)return;if(!confirm('Отказать и удалить эту рекомендацию навсегда?'))return;db.items[f.key].splice(f.index,1);save();render();toast('Рекомендация удалена')}
-function rehabilitateRecommendation(id){
- let f=findItem(id);if(!f)return;
- let destinations=f.item.type==='reaction'?[['toFilm','Надо снять']]:[['debts','Долги'],['unpassed','Не пройдено']];
- openModal(`<h2>Реабилитация</h2><p class="muted">Выберите, куда вернуть элемент.</p><div class="formgrid">${destinations.map(([k,n])=>`<button class="btn" onclick="approveRecommendation('${id}','${k}')">${n}</button>`).join('')}</div>`);
-}
-function toggleFav(id){if(!currentUser)return authModal('login');let u=db.users.find(x=>x.id===currentUser.id);u.favorites=u.favorites||[];u.favorites.includes(id)?u.favorites=u.favorites.filter(x=>x!==id):u.favorites.push(id);currentUser=u;save();render()}
-function renderProfile(c){if(!currentUser){c.innerHTML=`<div class="panel"><h2>Вы не вошли в аккаунт</h2><p class="muted">Войдите или зарегистрируйтесь, чтобы получить профиль.</p><div class="actions"><button class="btn primary" onclick="authModal('login')">Войти</button><button class="btn" onclick="authModal('register')">Регистрация</button></div></div>`;return}
-let u=currentUser;c.innerHTML=`<div class="panel"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><img class="avatar" style="width:82px;height:82px" src="${esc(u.avatar||((currentPage==='admin'?'../':'')+'user/ava/default.png'))}" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22%3E%3Ccircle cx=%2240%22 cy=%2240%22 r=%2240%22 fill=%22%23404b60%22/%3E%3Ctext x=%2240%22 y=%2252%22 text-anchor=%22middle%22 font-size=%2238%22 fill=%22white%22%3E${u.name[0]}%3C/text%3E%3C/svg%3E'"><div><h2>${esc(u.name)}</h2>${roleBadge(u.role)}<div class="muted" style="font-size:12px;margin-top:6px">@${esc(u.login)}</div></div></div><div class="notice">${ROLE_INFO[u.role].desc}</div><div class="actions"><button class="btn" onclick="editOwnProfile()">Изменить профиль</button><button class="btn" onclick="showPage('favorites')">Любимые игры и реакции</button></div></div><div class="panel" style="margin-top:14px"><h3>Личные списки</h3><p class="muted">Эти материалы видны только в вашем профиле и не добавляются в общую библиотеку.</p><button class="btn" onclick="addPersonal()">＋ Добавить в личный список</button><div class="grid" style="margin-top:14px">${(u.personalGames||[]).map(x=>itemCard(x,'personal',0)).join('')}</div></div>`}
-function renderFavorites(c){if(!currentUser){c.innerHTML='<div class="empty">Войдите, чтобы просматривать избранное.</div>';return}let ids=currentUser.favorites||[],items=ids.map(id=>findItem(id)?.item).filter(Boolean);c.innerHTML=`<div class="panel"><h2>Любимые игры и реакции</h2><p class="muted">Нажимайте сердечко на постере, чтобы добавлять и убирать элементы из избранного.</p></div><div class="grid" style="margin-top:15px">${items.map(x=>itemCard(x,'favorites',0)).join('')}</div>${items.length?'':'<div class="empty" style="margin-top:15px">Пока нет избранного. Нажмите ♡ на любом постере.</div>'}`}
-function authModal(mode){openModal(`<h2>${mode==='login'?'Вход в аккаунт':'Регистрация'}</h2><form class="formgrid" onsubmit="submitAuth(event,'${mode}')">${mode==='register'?`<div><label class="label">Отображаемое имя</label><input name="name" required maxlength="30"></div>`:''}<div><label class="label">Логин</label><input name="login" required minlength="3" maxlength="24" autocomplete="username"></div><div><label class="label">Пароль</label><input name="password" type="password" required minlength="6" autocomplete="${mode==='login'?'current-password':'new-password'}"></div>${mode==='register'?`<div><label class="label">Аватар</label><input name="avatar" type="file" accept="image/*"></div>`:''}<button class="btn primary" type="submit">${mode==='login'?'Войти':'Создать аккаунт'}</button></form><div class="actions"><button class="btn" onclick="authModal('${mode==='login'?'register':'login'}')">${mode==='login'?'Создать аккаунт':'Уже есть аккаунт? Войти'}</button></div><div class="notice">Демо-режим: аккаунты и данные хранятся только в этом браузере. Для публичного сайта потребуется серверная авторизация.</div>${mode==='login'?'<div class="muted" style="font-size:11px">Первый запуск: демо-суперадминистратор Bog / god12345</div>':''}`)}
-async function submitAuth(e,mode){e.preventDefault();let f=new FormData(e.target),login=String(f.get('login')).trim(),password=String(f.get('password'));if(mode==='login'){let u=db.users.find(x=>x.login.toLowerCase()===login.toLowerCase()&&x.password===password);if(!u)return toast('Неверный логин или пароль');if(u.role==='demon')return toast('Этот аккаунт заблокирован');currentUser=u;localStorage.setItem('hv-session',u.id);location.href=(currentPage==='admin'?'../':'')+'index.html'}
-else{if(db.users.some(x=>x.login.toLowerCase()===login.toLowerCase()))return toast('Такой логин уже занят');let avatar='';let file=f.get('avatar');if(file&&file.size)avatar=await fileToData(file);let u={id:'u-'+Date.now(),login,password,name:String(f.get('name')).trim()||login,role:'bread',avatar,favorites:[],personalGames:[],created:Date.now()};db.users.push(u);currentUser=u;save();localStorage.setItem('hv-session',u.id);location.href=(currentPage==='admin'?'../':'')+'index.html'}}
-function fileToData(file){
-  return new Promise((resolve,reject)=>{
-    if(!file || !file.type.startsWith('image/')){
-      reject(new Error('Выберите изображение'));
-      return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const img = new Image();
-
-      img.onload = () => {
-        const maxSize = 512;
-        const scale = Math.min(1, maxSize / Math.max(img.width,img.height));
-
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img,0,0,canvas.width,canvas.height);
-
-        try {
-          resolve(canvas.toDataURL('image/webp',0.82));
-        } catch(e) {
-          reject(e);
-        }
-      };
-
-      img.onerror = () => reject(new Error('Не удалось прочитать изображение'));
-      img.src = reader.result;
-    };
-
-    reader.onerror = () => reject(new Error('Ошибка загрузки файла'));
-    reader.readAsDataURL(file);
-  });
-}
-function logout(){currentUser=null;localStorage.removeItem('hv-session');location.href=(currentPage==='admin'?'../':'')+'index.html'}
-function renderMenu(){let m=document.getElementById('profileMenu');if(!currentUser){const base = currentPage === 'admin' ? '../' : '';
-m.innerHTML = `
-  <a href="${base}login.html">↪ Войти</a>
-  <a href="${base}register.html">＋ Регистрация</a>
-`;document.getElementById('topUserLabel').textContent='Войти';document.getElementById('topAvatar').src=(currentPage==='admin'?'../':'')+'user/ava/default.png'}else{m.innerHTML=`<button onclick="showPage('profile')">◉ Посмотреть профиль</button><button onclick="showPage('favorites')">♥ Любимые игры</button><button onclick="showPage('favorites')">♥ Любимые реакции</button><button onclick="showPage('settings')">⚙ Настройки</button>${isGod()?'<button onclick="showPage(\'admin\')">♛ Управление аккаунтами</button>':''}<button onclick="logout()">↪ Выйти</button>`;document.getElementById('topUserLabel').textContent=currentUser.name;document.getElementById('topAvatar').src=currentUser.avatar||((currentPage==='admin'?'../':'')+'user/ava/default.png')}document.getElementById('adminNav').classList.toggle('hidden',!isGod())}
-function editOwnProfile(){let u=currentUser;openModal(`<h2>Редактирование профиля</h2><form class="formgrid" onsubmit="saveOwnProfile(event)"><div><label class="label">Имя</label><input name="name" value="${esc(u.name)}" required></div><div><label class="label">Новая аватарка (можно загрузить свою)</label><input name="avatar" type="file" accept="image/*"></div><div><label class="label">Или путь к стандартной аватарке</label><input name="avatarPath" placeholder="user/ava/avatar01.png" value="${esc(u.avatar||'')}"></div><button class="btn primary">Сохранить</button></form>`)}
-async function saveOwnProfile(e){
-  e.preventDefault();
-
-  const f = new FormData(e.target);
-  const u = db.users.find(x => x.id === currentUser.id);
-
-  if(!u) return;
-
-  const oldName = u.name;
-  const oldAvatar = u.avatar;
-
-  try {
-    u.name = String(f.get('name')).trim();
-
-    const file = f.get('avatar');
-
-    if(file && file.size){
-      u.avatar = await fileToData(file);
-    } else {
-      const path = String(f.get('avatarPath') || '').trim();
-      if(path) u.avatar = path;
-    }
-
-    save();
-
-    currentUser = u;
-    closeModal();
-    renderMenu();
-    render();
-
-    toast('Аватарка и профиль обновлены');
-
-  } catch(error) {
-    u.name = oldName;
-    u.avatar = oldAvatar;
-    currentUser = u;
-
-    console.error('Ошибка сохранения аватарки:',error);
-    toast('Не удалось сохранить аватарку. Попробуйте изображение поменьше.');
-  }
-}
-function renderAdmin(c){if(!isGod()){c.innerHTML='<div class="empty">Доступ только для роли «Бог».</div>';return}c.innerHTML=`<div class="panel"><div class="sectionhead"><h2>Пользователи</h2><span class="muted">${db.users.length} аккаунтов</span></div><div class="notice">Только супер-администратор может менять роли, блокировать и удалять аккаунты. Хантерио может управлять контентом, но не пользователями.</div>${db.users.map(u=>`<div class="adminrow"><div><b>${esc(u.name)}</b><div class="muted" style="font-size:11px">@${esc(u.login)}</div></div><div>${roleBadge(u.role)}</div><select id="role-${u.id}">${Object.entries(ROLE_INFO).map(([k,r])=>`<option value="${k}" ${u.role===k?'selected':''}>${r.name}</option>`).join('')}</select><div style="display:flex;gap:5px"><button class="btn small" onclick="changeRole('${u.id}')">Сохранить</button>${u.id!=='u-god'?`<button class="btn small danger" onclick="deleteUser('${u.id}')">Удалить</button>`:''}</div></div>`).join('')}</div><div class="panel" style="margin-top:14px"><h3>Визуализация ролей</h3><p class="muted">Для каждой роли можно указать PNG или GIF. Замените файлы в папке user/roles/ либо измените пути в ROLE_INFO.</p>${Object.entries(ROLE_INFO).map(([k,r])=>`<div class="adminrow"><div>${r.icon} <b>${r.name}</b></div><div class="muted">${esc(r.file)}</div><input id="rolefile-${k}" value="${esc(r.file)}"><button class="btn small" onclick="setRoleFile('${k}')">Путь</button></div>`).join('')}</div>`}
-function changeRole(id){let u=db.users.find(x=>x.id===id);if(!u||!isGod())return;u.role=document.getElementById('role-'+id).value;save();render();toast('Роль изменена')}
-function deleteUser(id){if(!isGod()||!confirm('Удалить аккаунт без возможности восстановления?'))return;db.users=db.users.filter(x=>x.id!==id);save();render();toast('Аккаунт удалён')}
-function setRoleFile(k){ROLE_INFO[k].file=document.getElementById('rolefile-'+k).value;toast('Путь к иконке изменён. Для постоянного хранения внесите его в ROLE_INFO.')}
-function renderSettings(c){c.innerHTML=`<div class="panel"><h2>Праздничное оформление</h2><p class="muted">Выберите тему. Для реальных фоновых изображений замените пути в блоке праздничных настроек в CSS.</p><div class="tabsrow">${Object.entries(HOLIDAYS).map(([k,h])=>`<button class="subtab" onclick="setHoliday('${k}')">${h.emoji} ${h.label}</button>`).join('')}</div><button class="btn" onclick="setHoliday('')">Обычная тема</button><div class="notice" id="holidayPhrase">Праздничные темы меняют акцентные цвета и короткие фразы.</div></div><div class="panel" style="margin-top:14px"><h3>Папки оформления</h3><div class="notice">Аватарки: <b>user/ava/</b> · Иконки ролей: <b>user/roles/</b> · Фоны праздников: <b>user/holidays/</b> · Иконка сайта: <b>user/system/site-icon.png</b></div><p class="muted">Пути вынесены отдельно, чтобы можно было заменить изображения без перестройки интерфейса.</p></div>`}
-function setHoliday(k){document.body.className=k?'holiday-'+k:'';let h=HOLIDAYS[k];let p=document.getElementById('holidayPhrase');if(p)p.textContent=h?`${h.emoji} ${h.phrase}`:'Стандартное оформление восстановлено.';toast(h?`Тема: ${h.label}`:'Стандартная тема')}
-function openAdd(cat){if(!canEdit())return;openModal(`<h2>Добавить элемент</h2><form class="formgrid" onsubmit="saveNewItem(event,'${cat}')"><div><label class="label">Название</label><input name="title" required></div><div><label class="label">Ссылка</label><input name="link" type="url" placeholder="https://..."></div><div><label class="label">Постер (URL, если есть)</label><input name="poster" type="url" placeholder="https://..."></div><button class="btn primary">Добавить в категорию</button></form>`)}
-function openRecommend(){if(!canRecommend())return toast('Ваша роль не может отправлять рекомендации');openModal(`<h2>Новая рекомендация</h2><form class="formgrid" onsubmit="saveRecommendation(event)"><div><label class="label">Что рекомендуем?</label><select name="type"><option value="game">Игра</option><option value="reaction">Реакция / видео</option></select></div><div><label class="label">Название</label><input name="title" required></div><div><label class="label">Ссылка на Steam, видео, торрент или страницу</label><input name="link" type="url" required></div><div><label class="label">Постер (необязательно)</label><input name="poster" type="url"></div><div class="notice">Если постер не указан, карточка покажет «Упс тут Пусто». Автоматическое получение постера по ссылке подключается на серверной стороне.</div><button class="btn primary">Отправить рекомендацию</button></form>`)}
-function newId(){return 'item-'+Date.now()+'-'+Math.random().toString(16).slice(2)}
-function saveNewItem(e,cat){e.preventDefault();if(!canEdit())return;let f=new FormData(e.target);db.items[cat].push({id:newId(),title:f.get('title'),link:f.get('link'),poster:f.get('poster'),type:cat==='reactions'?'reaction':'game',addedBy:currentUser.name});save();closeModal();render();toast('Добавлено')}
-function saveRecommendation(e) {
-  e.preventDefault();
-
-  if (!currentUser || !canRecommend()) {
-    return toast('Нет прав для отправки рекомендации');
-  }
-
-  const f = new FormData(e.target);
-  const type = f.get('type');
-
-  if (!db.items.recommendations) {
-    db.items.recommendations = [];
-  }
-
-  const item = {
-    id: newId(),
-    title: String(f.get('title')).trim(),
-    link: f.get('link'),
-    poster: f.get('poster'),
-    type: type,
-    sub: type === 'game' ? 'games' : 'videos',
-    addedBy: currentUser.name,
-    decision: 'pending'
-  };
-
-  db.items.recommendations.push(item);
-
-  save();
-
-  currentCat = 'recommendations';
-  currentSub = item.sub;
-
-  closeModal();
-  render();
-
-  toast('Рекомендация отправлена');
-}
-function editItem(id){let f=findItem(id);if(!f||!canEdit())return;let x=f.item;openModal(`<h2>Редактировать элемент</h2><form class="formgrid" onsubmit="saveEdit(event,'${id}')"><div><label class="label">Название</label><input name="title" value="${esc(x.title)}" required></div><div><label class="label">Ссылка</label><input name="link" value="${esc(x.link||'')}"></div><div><label class="label">Постер</label><input name="poster" value="${esc(x.poster||'')}"></div><button class="btn primary">Сохранить</button><button type="button" class="btn danger" onclick="deleteItem('${id}')">Удалить элемент</button></form>`)}
-function editStatus(id){
-  if(!canAct()) return toast('Недостаточно прав');
-
-  let f=findItem(id);
-  if(!f) return;
-
-  let item=f.item;
-
-  openModal(`
-    <h2>Изменить статус</h2>
-
-    <form class="formgrid" onsubmit="saveStatus(event,'${id}')">
-      <div>
-        <label class="label">Статус элемента</label>
-        <input
-          name="statusLabel"
-          value="${esc(item.statusLabel||'')}"
-          placeholder="Введите статус"
-          required
-          maxlength="50"
-        >
-      </div>
-
-      <button class="btn primary" type="submit">
-        Сохранить статус
-      </button>
-    </form>
-  `);
-}
-
-function saveStatus(e,id){
-  e.preventDefault();
-
-  let f=findItem(id);
-  if(!f) return;
-
-  let data=new FormData(e.target);
-
-  f.item.statusLabel=String(data.get('statusLabel')).trim();
-
-  save();
-  closeModal();
-  render();
-
-  toast('Статус изменён');
-}
-
-function editReactionStats(){
-  if(!canEdit()) return toast('Недостаточно прав');
-
-  if(!db.reactionStats){
-    db.reactionStats={need:0,watched:0};
-  }
-
-  openModal(`
-    <h2>Счётчики реакций</h2>
-
-    <form class="formgrid" onsubmit="saveReactionStats(event)">
-
-      <label class="label">
-        Надо посмотреть
-        <input type="number" name="need"
-          min="0" value="${db.reactionStats.need}">
-      </label>
-
-      <label class="label">
-        Просмотрено
-        <input type="number" name="watched"
-          min="0" value="${db.reactionStats.watched}">
-      </label>
-
-      <button class="btn primary" type="submit">
-        Сохранить цифры
-      </button>
-
-    </form>
-  `);
-}
-
-function saveReactionStats(e){
-  e.preventDefault();
-
-  if(!canEdit()) return;
-
-  const data=new FormData(e.target);
-
-  db.reactionStats={
-    need:Math.max(0,parseInt(data.get('need'),10)||0),
-    watched:Math.max(0,parseInt(data.get('watched'),10)||0)
-  };
-
-  save();
-  closeModal();
-  render();
-
-  toast('Счётчики обновлены');
-}
-function saveEdit(e,id){e.preventDefault();let f=findItem(id),d=new FormData(e.target);if(!f)return;Object.assign(f.item,{title:d.get('title'),link:d.get('link'),poster:d.get('poster')});save();closeModal();render()}
-function deleteItem(id){let f=findItem(id);if(!f||!canEdit())return;if(!confirm('Удалить элемент?'))return;db.items[f.key].splice(f.index,1);save();closeModal();render()}
-function addPersonal(){if(!currentUser)return;openModal(`<h2>Личный список</h2><form class="formgrid" onsubmit="savePersonal(event)"><div><label class="label">Название</label><input name="title" required></div><div><label class="label">Ссылка</label><input name="link"></div><div><label class="label">Постер URL</label><input name="poster"></div><button class="btn primary">Добавить только себе</button></form>`)}
-function savePersonal(e){e.preventDefault();let f=new FormData(e.target),u=db.users.find(x=>x.id===currentUser.id);u.personalGames=u.personalGames||[];u.personalGames.push({id:newId(),title:f.get('title'),link:f.get('link'),poster:f.get('poster'),type:'game'});currentUser=u;save();closeModal();render()}
-
-document.getElementById('profileBtn').onclick=()=>document.getElementById('profileMenu').classList.toggle('show');
-
-// Фоновая музыка Hantario Vibe
-const music = new Audio(
-  (currentPage === 'admin' ? '../' : '') +
-  'user/audio/hantario-vibe-theme.m4a'
-);
-
-music.loop = true;
-music.preload = 'auto';
-music.volume = 0.35;
-
-// Пробуем включить музыку сразу.
-// Если браузер запретит автозапуск — включим при первом действии.
-let musicStarted = false;
-
-function startMusic() {
-  if (musicStarted) return;
-
-  music.play()
-    .then(() => {
-      musicStarted = true;
-    })
-    .catch(() => {
-      // Браузер пока не разрешил воспроизведение.
-    });
-}
-
-startMusic();
-
-['click', 'keydown', 'touchstart'].forEach(eventName => {
-  document.addEventListener(eventName, startMusic, {
-    once: true,
-    passive: true
-  });
-});
-
-// Кнопка звука открывает настройки громкости
-document.getElementById('audioBtn').onclick = () => {
-  document.getElementById('audioPop').classList.toggle('show');
-  startMusic();
-};
-
-// Настоящая регулировка громкости
-const volumeSlider = document.getElementById('volume');
-
-if (volumeSlider) {
-  volumeSlider.min = 0;
-  volumeSlider.max = 100;
-  volumeSlider.step = 1;
-  volumeSlider.value = 35;
-
-  volumeSlider.oninput = e => {
-    music.volume = Number(e.target.value) / 100;
-  };
-}
-
-document.addEventListener('click',e=>{if(!e.target.closest('.dropdown')){document.getElementById('profileMenu').classList.remove('show');document.getElementById('audioPop').classList.remove('show')}});
-
-function renderAuthPage(){
- const mode=currentPage==='register'?'register':'login';
- const c=document.getElementById('content');
- document.getElementById('pageTitle').textContent=mode==='login'?'Вход в аккаунт':'Регистрация';
- document.getElementById('pageDesc').textContent=mode==='login'?'Войдите, чтобы работать с общей библиотекой.':'Создайте аккаунт Хантарио Вайб.';
- document.getElementById('heroIcon').textContent=mode==='login'?'↪':'＋';
- c.innerHTML=`<div class="panel" style="max-width:560px;margin:auto"><h2>${mode==='login'?'Войти':'Создать аккаунт'}</h2>
- <form class="formgrid" onsubmit="submitAuth(event,'${mode}')">
- ${mode==='register'?'<div><label class="label">Отображаемое имя</label><input name="name" required maxlength="30"></div>':''}
- <div><label class="label">Логин</label><input name="login" required minlength="3" maxlength="24" autocomplete="username"></div>
- <div><label class="label">Пароль</label><input name="password" type="password" required minlength="6" autocomplete="${mode==='login'?'current-password':'new-password'}"></div>
- ${mode==='register'?'<div><label class="label">Аватар (необязательно)</label><input name="avatar" type="file" accept="image/*"></div>':''}
- <button class="btn primary" type="submit">${mode==='login'?'Войти':'Зарегистрироваться'}</button></form>
- <div class="actions"><a class="btn" href="${mode==='login'?'register.html':'login.html'}">${mode==='login'?'Создать аккаунт':'Уже есть аккаунт? Войти'}</a></div>
- <div class="notice">Демо-режим: данные сохраняются в браузере. Для общего доступа с разных устройств подключите серверную базу и авторизацию.</div></div>`;
-}
-
-function boot(){
- currentUser=loadSession();
- if(currentPage==='library'){const hash=location.hash.replace('#','');const saved=localStorage.getItem('hv-category');if(CATS.some(x=>x[0]===hash))currentCat=hash;else if(CATS.some(x=>x[0]===saved))currentCat=saved;currentSub=SUBS[currentCat]?.[0]?.[0]||'';}
- renderMenu();
- if(currentPage==='login'||currentPage==='register')renderAuthPage();
- else render();
-}
-boot();
+function auth(reg){setTimeout(()=>{const f=$('auth');if(f)f.onsubmit=async e=>{e.preventDefault();if(!sb)return toast('Сначала подключи базу: js/config.js');const d=Object.fromEntries(new FormData(f)),cred={email:d.login.toLowerCase()+MAIL,password:d.password};
+  await q(reg?sb.auth.signUp({...cred,options:{data:{name:d.name}}}):sb.auth.signInWithPassword(cred));await load();location.hash='#/profile'}});
+ return[reg?'Регистрация':'Вход',`<div class="panel narrow"><form id="auth" class="formgrid">${reg?inp('name','Имя','','required maxlength="30"'):''}${inp('login','Логин (латиницей)','','required pattern="[A-Za-z0-9_]{3,24}"')}${inp('password','Пароль','','type="password" required minlength="6"')}<button class="btn primary">${reg?'Создать аккаунт':'Войти'}</button></form><p><a href="#/${reg?'login':'register'}">${reg?'Уже есть аккаунт':'Регистрация'}</a></p></div>`]}
+async function people(only){const title=only?'Друзья':'Пользователи';if(!me)return[title,need()];const[u,f]=await Promise.all([q(sb.from('profiles').select()),q(sb.from('friends').select())]);
+ return[title,u.filter(p=>p.id!==me.id).map(p=>{const r=f.find(x=>x.from_id===p.id||x.to_id===p.id);if(only&&!r)return'';const m=MOODS[p.mood]||MOODS.online;
+  const b=!r?btn('Запрос дружбы','ask:'+p.id):r.accepted?'✅ Друг '+btn('Убрать','unfriend:'+p.id):r.to_id===me.id?btn('Принять','accept:'+p.id,'good')+btn('Отклонить','unfriend:'+p.id,'danger'):'⏳ Отправлено '+btn('Отменить','unfriend:'+p.id);
+  return `<div class="notice row">${ava(p)}<b>${esc(p.name)}</b>${badge(p.role)}${glow(p.status||m[0],m[1])}${b}</div>`}).join('')||'<div class="empty">Упс тут Пусто</div>']}
+const move=(id,cat,s='')=>{const x=items.find(i=>i.id===id);if(x.type==='reaction'){s=cat==='abandoned'?'abandoned':cat==='reactions'?s:cat;cat='reactions'}else if(cat==='debts'&&!s)s='debts';return q(sb.rpc('move_item',{i:id,c:cat,s}))};
+function choose(title,list,done){modal(`<h2>${title}</h2><div class="formgrid">${list.map((l,i)=>`<button class="btn" data-i="${i}">${l[0]}</button>`).join('')}</div>`);$('modal').querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{await done(...list[b.dataset.i].slice(1));closeModal();await load();route()})}
+const fields=(x={})=>inp('title','Название',x.title,'required')+inp('link','Ссылка (Steam, видео, торрент…)',x.link,'type="url"')+inp('poster','Ссылка на постер (пусто = найду сам)',x.poster)+'<label class="label">или файл<input type="file" name="file" accept="image/*"></label>';
+async function read(d){const link=d.link||'';return{title:d.title,link,poster:await picture(d.file)||d.poster||(link?await autoPoster(link):'')}}
+async function action(name,arg){const x=items.find(i=>i.id===arg);
+ if(name==='sub'){sub=arg;return route()}
+ if(name==='theme'){localStorage.setItem('hv-theme',arg);return theme()}
+ if(!sb)return toast('Сначала подключи базу: js/config.js');
+ if(!me)return location.hash='#/login';
+ if(name.startsWith('move.'))await move(arg,name.slice(5));
+ else if(name==='send')return choose('Куда отправить?',[['Долги (Точно)','debts','toch'],['Пройдено','passed'],['Не пройдено','unpassed'],['На вечерок','party']],(c,s)=>move(arg,c,s));
+ else if(name==='rehab'){if(x.type==='reaction')await move(arg,'reactions','toFilm');else return choose('Реабилитация',[['Долг','debts'],['Не пройдено','unpassed']],c=>move(arg,c))}
+ else if(name==='approve')return choose('В какой список?',x.type==='reaction'?[['Надо снять','reactions','toFilm'],['Снятое','reactions','filmed']]:[['Долг','debts','debts'],['Точно','debts','toch'],['Врядли','unlikely','']],(cat,s)=>q(sb.from('items').update({cat,sub:s,pending:false}).eq('id',arg)));
+ else if(name==='del'){if(!confirm('Удалить навсегда?'))return;await q(sb.from('items').delete().eq('id',arg));closeModal()}
+ else if(name==='fav')await q(favs.has(arg)?sb.from('favorites').delete().eq('item_id',arg):sb.from('favorites').insert({item_id:arg}));
+ else if(name==='status')return act()&&form('Статус',sel('p','Выбери',Object.fromEntries(STAT.map((s,i)=>[i,s[0]])))+inp('t','или свой текст','','maxlength="50"'),d=>q(sb.rpc('set_status',{i:arg,t:d.t||STAT[d.p][0],col:STAT[d.p][1]})).then(load));
+ else if(name==='add')return form('Добавить',fields(),async d=>{await q(sb.from('items').insert({...await read(d),cat:arg,sub:SUBS[arg]?sub:'',type:arg==='reactions'?'reaction':'game',added_name:me.name}));await load()});
+ else if(name==='recommend')return form('Рекомендация',sel('type','Что это?',{game:'Игра',reaction:'Реакция'})+fields(),async d=>{await q(sb.from('items').insert({...await read(d),type:d.type,cat:'recommendations',pending:true,added_name:me.name}));sub=d.type;search='';await load();toast('Добавлено!')});
+ else if(name==='edit'){form('Изменить',fields(x)+btn('Удалить','del:'+arg,'danger').replace('<button','<button type="button"'),async d=>{await q(sb.from('items').update(await read(d)).eq('id',arg));await load()});return}
+ else if(name==='me')return form('Мой профиль',inp('name','Имя',me.name,'required maxlength="30"')+sel('avatar','Стандартная аватарка',Object.fromEntries([['','оставить'],...C.avatars.map(a=>[a,a.split('/').pop()])]))+'<label class="label">или своя<input type="file" name="file" accept="image/*"></label>'+sel('mood','Свет статуса',Object.fromEntries(Object.entries(MOODS).map(([k,v])=>[k,v[0]])),me.mood)+inp('status','Текст статуса',me.status,'maxlength="60"'),async d=>{await q(sb.from('profiles').update({name:d.name,mood:d.mood,status:d.status,avatar:await picture(d.file)||d.avatar||me.avatar}).eq('id',me.id));await load()});
+ else if(name==='mine')return form('В мой список',sel('type','Тип',{game:'Игра',reaction:'Видео'})+fields(),async d=>q(sb.from('personal').insert({...await read(d),type:d.type})));
+ else if(name==='unmine')await q(sb.from('personal').delete().eq('id',arg));
+ else if(name==='ask')await q(sb.from('friends').insert({from_id:me.id,to_id:arg}));
+ else if(name==='accept')await q(sb.from('friends').update({accepted:true}).eq('from_id',arg).eq('to_id',me.id));
+ else if(name==='unfriend')await q(sb.from('friends').delete().or(`from_id.eq.${arg},to_id.eq.${arg}`).or(`from_id.eq.${me.id},to_id.eq.${me.id}`));
+ else if(name==='user'){const p=await q(sb.from('profiles').select().eq('id',arg).single());return form('Аккаунт',inp('name','Имя',p.name,'required')+sel('role','Роль',Object.fromEntries(Object.entries(ROLES).map(([k,v])=>[k,v[0]])),p.role),d=>q(sb.from('profiles').update(d).eq('id',arg)).then(load))}
+ else if(name==='kill'){if(!confirm('Удалить аккаунт?'))return;await q(sb.rpc('delete_user',{u:arg}))}
+ else if(name==='icon')return form('Иконка роли','<input type="file" name="file" accept="image/*" required>',async d=>{const p=await picture(d.file,64);if(p){await q(sb.from('settings').upsert({key:'icons',value:{...cfg.icons,[arg]:p}}));await load()}});
+ else if(name==='logout'){await sb.auth.signOut();location.hash='#/passed'}
+ await load();route()}
+function theme(){const d=new Date(),md=(d.getMonth()+1)*100+d.getDate(),auto=md>=1220||md<=110?'newyear':{1031:'halloween',1005:'teacher',901:'september',308:'march',521:'birthday',713:'streamer',509:'may',412:'space'}[md];
+ const k=localStorage.getItem('hv-theme')||auto,h=HOL[k];document.body.className=h?'holiday-'+k:'';
+ document.body.style.backgroundImage=h?`linear-gradient(#0b0d12bb,#0b0d12ee),url(user/holidays/${k}.jpg)`:'';
+ $('phrase').innerHTML=h?`<div class="notice"><span class="bounce">${h[0]}</span> <b>${h[1]}:</b> ${h[2]}</div>`:''}
+async function route(){let p=location.hash.slice(2)||'passed';const cat=CATS.some(c=>c[0]===p);
+ $('nav').innerHTML=CATS.map(([k,n])=>`<a class="tab ${k===p?'active':''}" href="#/${k}">${n}<span class="count">${items.filter(x=>x.cat===k).length}</span></a>`).join('');
+ $('profileBtn').innerHTML=me?ava(me)+esc(me.name)+' ⌄':'Войти ⌄';
+ $('profileMenu').innerHTML=(me?[['profile','👤 Мой профиль'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['users','👥 Пользователи'],['friends','🤝 Друзья'],['history','📊 Изменения'],['settings','⚙ Настройки'],...(role()==='god'?[['admin','👑 Управление']]:[])]:[['login','Войти'],['register','Регистрация'],['settings','⚙ Настройки']]).map(([k,n])=>`<a href="#/${k}">${n}</a>`).join('')+(me?btn('↪ Выйти','logout'):'');
+ let title,html;if(role()==='demon'){[title,html]=['⛔ Бан','<div class="empty">Этот аккаунт заблокирован.</div>'+btn('Выйти','logout')]}
+ else if(!sb&&['profile','users','friends','admin'].includes(p))[title,html]=['Нужна база','<div class="panel">Заполни js/config.js по инструкции README.</div>'];
+ else[title,html]=await(cat?PAGES.lib(p):(PAGES[p]||(()=>PAGES.lib('passed')))());
+ $('title').textContent=title;$('content').innerHTML=html;
+ const s=$('search');if(s)s.oninput=()=>{search=s.value;const at=s.selectionStart;route().then(()=>{$('search').focus();$('search').setSelectionRange(at,at)})}}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a){e.preventDefault();const[n,...r]=a.dataset.a.split(':');action(n,r.join(':'))}
+ for(const[b,p]of[['profileBtn','profileMenu'],['audioBtn','audioPop']]){if(e.target.closest('#'+b))$(p).classList.toggle('show');else if(!e.target.closest('#'+p)||e.target.closest('a'))$(p).classList.remove('show')}});
+const music=new Audio('user/audio/hantario-vibe-theme.m4a');music.loop=true;music.volume=.35;
+$('play').onclick=()=>music.paused?music.play():music.pause();music.onplay=()=>$('play').textContent='⏸ Пауза';music.onpause=()=>$('play').textContent='▶ Играть';
+$('volume').oninput=e=>music.volume=e.target.value/100;
+$('modalBack').onclick=e=>{if(e.target.id==='modalBack')closeModal()};
+addEventListener('hashchange',()=>{sub='';search='';closeModal();route()});
+(async()=>{theme();try{await load()}catch(e){console.error(e)}await route();if(!sb)toast('База не подключена: только просмотр');
+ sb?.channel('items').on('postgres_changes',{event:'*',schema:'public',table:'items'},async()=>{await load();if(!$('modalBack').classList.contains('show')&&!['#/login','#/register'].includes(location.hash))route()}).subscribe()})();
