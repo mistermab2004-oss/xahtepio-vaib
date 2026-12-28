@@ -120,3 +120,15 @@ $('modalBack').onclick=e=>{if(e.target.id==='modalBack')closeModal()};
 addEventListener('hashchange',()=>{sub='';search='';closeModal();route()});
 (async()=>{theme();try{await load()}catch(e){console.error(e)}await route();if(!sb)toast('База не подключена: только просмотр');
  sb?.channel('items').on('postgres_changes',{event:'*',schema:'public',table:'items'},async()=>{await load();if(!$('modalBack').classList.contains('show')&&!['#/login','#/register'].includes(location.hash))route()}).subscribe()})();
+// Автозапуск музыки
+(()=>{
+  const events=['click','keydown','touchend'];
+  const off=()=>events.forEach(n=>removeEventListener(n,go,true));
+  const go=e=>{
+    if(e.target.closest?.('#play')) return; // кнопка сама включит
+    music.play().catch(()=>{});
+  };
+  events.forEach(n=>addEventListener(n,go,true));
+  music.addEventListener('play',off,{once:true});
+  music.play().catch(()=>{});
+})();
