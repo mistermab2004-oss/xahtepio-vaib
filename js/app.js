@@ -31,7 +31,10 @@ const seed={
  reactions:[...pack(GameLists.reactions.toFilm,'reaction','reactions','toFilm'),...pack(GameLists.reactions.filmed,'reaction','reactions','filmed'),...pack(GameLists.reactions.toPodd,'reaction','reactions','toPodd')],
  fnf:pack(GameLists.fnf,'game','fnf'),mods:pack(GameLists.mods,'game','mods'),comics:pack(GameLists.comics,'game','comics'),
  abandoned:pack(GameLists.abandoned,'game','abandoned'),unlikely:pack(GameLists.unlikely,'game','unlikely'),
- other:Object.entries(GameLists.other).flatMap(([sub,items])=>pack(items,'game','other',sub)),recommendations:[]
+ other:Object.entries(GameLists.other).flatMap(([sub,items])=>pack(items,'game','other',sub)),recommendations:[
+  ['games','Игры'],
+  ['videos','Реакции']
+]
 };
 const STORAGE='hunterio-vibe-v2';
 let db=loadDB(),currentCat='passed',currentSub='',currentUser=null,currentPage=document.body.dataset.page||'library',searchText='';
@@ -207,18 +210,20 @@ function itemCard(item,cat,index){
 
 
 function renderLibrary(c){
-  let items=db.items[currentCat]||[];
+ let items=db.items[currentCat]||[];
 
-  if(SUBS[currentCat]){
-    let sub=currentSub||SUBS[currentCat][0][0];
-    currentSub=sub;
-    items=items.filter(x=>x.sub===sub);
-  }
-
-  if(currentCat==='recommendations'){
-    let sub=currentSub||'games';
-    items=items.filter(x=>x.type===(sub==='games'?'game':'reaction'));
-  }
+if(currentCat==='recommendations'){
+  let sub=currentSub||'games';
+  currentSub=sub;
+  items=items.filter(x=>
+    x.type===(sub==='games'?'game':'reaction')
+  );
+}
+else if(SUBS[currentCat]){
+  let sub=currentSub||SUBS[currentCat][0][0];
+  currentSub=sub;
+  items=items.filter(x=>x.sub===sub);
+}
 
   if(searchText){
     items=items.filter(x=>
@@ -569,26 +574,30 @@ function saveRecommendation(e) {
     return toast('Нет прав для отправки рекомендации');
   }
 
-  let f = new FormData(e.target);
-  let type = f.get('type');
+  const f = new FormData(e.target);
+  const type = f.get('type');
 
   if (!db.items.recommendations) {
     db.items.recommendations = [];
   }
 
-  db.items.recommendations.push({
+  const item = {
     id: newId(),
     title: String(f.get('title')).trim(),
     link: f.get('link'),
     poster: f.get('poster'),
     type: type,
+    sub: type === 'game' ? 'games' : 'videos',
     addedBy: currentUser.name,
     decision: 'pending'
-  });
+  };
+
+  db.items.recommendations.push(item);
 
   save();
+
   currentCat = 'recommendations';
-  currentSub = type === 'game' ? 'games' : 'videos';
+  currentSub = item.sub;
 
   closeModal();
   render();
