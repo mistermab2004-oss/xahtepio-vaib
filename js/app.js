@@ -505,7 +505,11 @@ function fileToData(file){
   });
 }
 function logout(){currentUser=null;localStorage.removeItem('hv-session');location.href=(currentPage==='admin'?'../':'')+'index.html'}
-function renderMenu(){let m=document.getElementById('profileMenu');if(!currentUser){m.innerHTML='<a href="login.html">↪ Войти</a><a href="register.html">＋ Регистрация</a>';document.getElementById('topUserLabel').textContent='Войти';document.getElementById('topAvatar').src=(currentPage==='admin'?'../':'')+'user/ava/default.png'}else{m.innerHTML=`<button onclick="showPage('profile')">◉ Посмотреть профиль</button><button onclick="showPage('favorites')">♥ Любимые игры</button><button onclick="showPage('favorites')">♥ Любимые реакции</button><button onclick="showPage('settings')">⚙ Настройки</button>${isGod()?'<button onclick="showPage(\'admin\')">♛ Управление аккаунтами</button>':''}<button onclick="logout()">↪ Выйти</button>`;document.getElementById('topUserLabel').textContent=currentUser.name;document.getElementById('topAvatar').src=currentUser.avatar||((currentPage==='admin'?'../':'')+'user/ava/default.png')}document.getElementById('adminNav').classList.toggle('hidden',!isGod())}
+function renderMenu(){let m=document.getElementById('profileMenu');if(!currentUser){const base = currentPage === 'admin' ? '../' : '';
+m.innerHTML = `
+  <a href="${base}login.html">↪ Войти</a>
+  <a href="${base}register.html">＋ Регистрация</a>
+`;document.getElementById('topUserLabel').textContent='Войти';document.getElementById('topAvatar').src=(currentPage==='admin'?'../':'')+'user/ava/default.png'}else{m.innerHTML=`<button onclick="showPage('profile')">◉ Посмотреть профиль</button><button onclick="showPage('favorites')">♥ Любимые игры</button><button onclick="showPage('favorites')">♥ Любимые реакции</button><button onclick="showPage('settings')">⚙ Настройки</button>${isGod()?'<button onclick="showPage(\'admin\')">♛ Управление аккаунтами</button>':''}<button onclick="logout()">↪ Выйти</button>`;document.getElementById('topUserLabel').textContent=currentUser.name;document.getElementById('topAvatar').src=currentUser.avatar||((currentPage==='admin'?'../':'')+'user/ava/default.png')}document.getElementById('adminNav').classList.toggle('hidden',!isGod())}
 function editOwnProfile(){let u=currentUser;openModal(`<h2>Редактирование профиля</h2><form class="formgrid" onsubmit="saveOwnProfile(event)"><div><label class="label">Имя</label><input name="name" value="${esc(u.name)}" required></div><div><label class="label">Новая аватарка (можно загрузить свою)</label><input name="avatar" type="file" accept="image/*"></div><div><label class="label">Или путь к стандартной аватарке</label><input name="avatarPath" placeholder="user/ava/avatar01.png" value="${esc(u.avatar||'')}"></div><button class="btn primary">Сохранить</button></form>`)}
 async function saveOwnProfile(e){
   e.preventDefault();
@@ -558,7 +562,39 @@ function openAdd(cat){if(!canEdit())return;openModal(`<h2>Добавить эл�
 function openRecommend(){if(!canRecommend())return toast('Ваша роль не может отправлять рекомендации');openModal(`<h2>Новая рекомендация</h2><form class="formgrid" onsubmit="saveRecommendation(event)"><div><label class="label">Что рекомендуем?</label><select name="type"><option value="game">Игра</option><option value="reaction">Реакция / видео</option></select></div><div><label class="label">Название</label><input name="title" required></div><div><label class="label">Ссылка на Steam, видео, торрент или страницу</label><input name="link" type="url" required></div><div><label class="label">Постер (необязательно)</label><input name="poster" type="url"></div><div class="notice">Если постер не указан, карточка покажет «Упс тут Пусто». Автоматическое получение постера по ссылке подключается на серверной стороне.</div><button class="btn primary">Отправить рекомендацию</button></form>`)}
 function newId(){return 'item-'+Date.now()+'-'+Math.random().toString(16).slice(2)}
 function saveNewItem(e,cat){e.preventDefault();if(!canEdit())return;let f=new FormData(e.target);db.items[cat].push({id:newId(),title:f.get('title'),link:f.get('link'),poster:f.get('poster'),type:cat==='reactions'?'reaction':'game',addedBy:currentUser.name});save();closeModal();render();toast('Добавлено')}
-function saveRecommendation(e){e.preventDefault();let f=new FormData(e.target),type=f.get('type');db.items.recommendations.push({id:newId(),title:f.get('title'),link:f.get('link'),poster:f.get('poster'),type,addedBy:currentUser.name,decision:'pending'});save();closeModal();render();toast('Рекомендация отправлена')}
+function saveRecommendation(e) {
+  e.preventDefault();
+
+  if (!currentUser || !canRecommend()) {
+    return toast('Нет прав для отправки рекомендации');
+  }
+
+  let f = new FormData(e.target);
+  let type = f.get('type');
+
+  if (!db.items.recommendations) {
+    db.items.recommendations = [];
+  }
+
+  db.items.recommendations.push({
+    id: newId(),
+    title: String(f.get('title')).trim(),
+    link: f.get('link'),
+    poster: f.get('poster'),
+    type: type,
+    addedBy: currentUser.name,
+    decision: 'pending'
+  });
+
+  save();
+  currentCat = 'recommendations';
+  currentSub = type === 'game' ? 'games' : 'videos';
+
+  closeModal();
+  render();
+
+  toast('Рекомендация отправлена');
+}
 function editItem(id){let f=findItem(id);if(!f||!canEdit())return;let x=f.item;openModal(`<h2>Редактировать элемент</h2><form class="formgrid" onsubmit="saveEdit(event,'${id}')"><div><label class="label">Название</label><input name="title" value="${esc(x.title)}" required></div><div><label class="label">Ссылка</label><input name="link" value="${esc(x.link||'')}"></div><div><label class="label">Постер</label><input name="poster" value="${esc(x.poster||'')}"></div><button class="btn primary">Сохранить</button><button type="button" class="btn danger" onclick="deleteItem('${id}')">Удалить элемент</button></form>`)}
 function editStatus(id){
   if(!canAct()) return toast('Недостаточно прав');
