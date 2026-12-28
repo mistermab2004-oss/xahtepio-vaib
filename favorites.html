@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Избранное — Хантарио Вайб</title>
+<link rel="icon" type="image/png" href="user/system/site-icon.png">
+<link rel="stylesheet" href="css/style.css"></head>
+<body data-page="favorites">
+<header class="top"><div class="topin">
+ <a href="index.html" class="brand">
+    <img src="user/system/logo.png" alt="Хантарио Вайб">
+</a>
+ <div class="topspacer"></div>
+<div class="dropdown">
+  <button class="iconbtn" id="audioBtn" title="Музыка">
+    ♫ Музыка
+  </button>
+
+  <div class="audio-pop" id="audioPop">
+    <b>Hantario Vibe</b>
+
+    <div class="muted" style="font-size:12px;margin:6px 0">
+      Neon Evening
+    </div>
+
+    <button class="btn primary" onclick="toggleMusic()">
+      ▶ / ⏸ Воспроизведение
+    </button>
+
+    <div id="musicStatus" class="muted" style="font-size:11px;margin-top:8px">
+      Ожидание запуска
+    </div>
+
+    <label class="label" style="margin-top:12px">Громкость</label>
+    <input id="volume" type="range"
+      min="0" max="1" step="0.01" value="0.45">
+  </div>
+</div>
+ <div class="dropdown"><button class="profilebtn" id="profileBtn"><img class="avatar" id="topAvatar" src="user/ava/default.png"><span id="topUserLabel">Войти</span>⌄</button><div class="menu" id="profileMenu"></div></div>
+</div></header>
+<div class="layout"><aside class="side"><div class="sidehead">Библиотека</div><nav class="nav" id="nav"></nav>
+<div class="sidehead" style="margin-top:15px">Аккаунт</div><nav class="nav">
+<a class="tab" href="profile.html">◉ Мой профиль</a><a class="tab" href="favorites.html">♥ Избранное</a><a class="tab" id="adminNav" href="admin/accounts.html">⚙ Управление</a>
+</nav></aside>
+<main class="main"><section class="hero"><div><h1 id="pageTitle">Избранное</h1><p id="pageDesc">Хантарио Вайб</p></div><div class="heroicon" id="heroIcon">✦</div></section><div id="content"></div></main></div>
+<footer class="footer">Хантарио Вайб · независимая библиотека контента</footer>
+<div class="modalback" id="modalBack" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div>
+<script src="js/archive-data.js"></script><script src="js/app.js"></script></body></html>
