@@ -466,11 +466,88 @@ function renderFavorites(c){if(!currentUser){c.innerHTML='<div class="empty">В�
 function authModal(mode){openModal(`<h2>${mode==='login'?'Вход в аккаунт':'Регистрация'}</h2><form class="formgrid" onsubmit="submitAuth(event,'${mode}')">${mode==='register'?`<div><label class="label">Отображаемое имя</label><input name="name" required maxlength="30"></div>`:''}<div><label class="label">Логин</label><input name="login" required minlength="3" maxlength="24" autocomplete="username"></div><div><label class="label">Пароль</label><input name="password" type="password" required minlength="6" autocomplete="${mode==='login'?'current-password':'new-password'}"></div>${mode==='register'?`<div><label class="label">Аватар</label><input name="avatar" type="file" accept="image/*"></div>`:''}<button class="btn primary" type="submit">${mode==='login'?'Войти':'Создать аккаунт'}</button></form><div class="actions"><button class="btn" onclick="authModal('${mode==='login'?'register':'login'}')">${mode==='login'?'Создать аккаунт':'Уже есть аккаунт? Войти'}</button></div><div class="notice">Демо-режим: аккаунты и данные хранятся только в этом браузере. Для публичного сайта потребуется серверная авторизация.</div>${mode==='login'?'<div class="muted" style="font-size:11px">Первый запуск: демо-суперадминистратор Bog / god12345</div>':''}`)}
 async function submitAuth(e,mode){e.preventDefault();let f=new FormData(e.target),login=String(f.get('login')).trim(),password=String(f.get('password'));if(mode==='login'){let u=db.users.find(x=>x.login.toLowerCase()===login.toLowerCase()&&x.password===password);if(!u)return toast('Неверный логин или пароль');if(u.role==='demon')return toast('Этот аккаунт заблокирован');currentUser=u;localStorage.setItem('hv-session',u.id);location.href=(currentPage==='admin'?'../':'')+'index.html'}
 else{if(db.users.some(x=>x.login.toLowerCase()===login.toLowerCase()))return toast('Такой логин уже занят');let avatar='';let file=f.get('avatar');if(file&&file.size)avatar=await fileToData(file);let u={id:'u-'+Date.now(),login,password,name:String(f.get('name')).trim()||login,role:'bread',avatar,favorites:[],personalGames:[],created:Date.now()};db.users.push(u);currentUser=u;save();localStorage.setItem('hv-session',u.id);location.href=(currentPage==='admin'?'../':'')+'index.html'}}
-function fileToData(file){return new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)})}
+function fileToData(file){
+  return new Promise((resolve,reject)=>{
+    if(!file || !file.type.startsWith('image/')){
+      reject(new Error('Выберите изображение'));
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = () => {
+      const img = new Image();
+
+      img.onload = () => {
+        const maxSize = 512;
+        const scale = Math.min(1, maxSize / Math.max(img.width,img.height));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+
+        try {
+          resolve(canvas.toDataURL('image/webp',0.82));
+        } catch(e) {
+          reject(e);
+        }
+      };
+
+      img.onerror = () => reject(new Error('Не удалось прочитать изображение'));
+      img.src = reader.result;
+    };
+
+    reader.onerror = () => reject(new Error('Ошибка загрузки файла'));
+    reader.readAsDataURL(file);
+  });
+}
 function logout(){currentUser=null;localStorage.removeItem('hv-session');location.href=(currentPage==='admin'?'../':'')+'index.html'}
 function renderMenu(){let m=document.getElementById('profileMenu');if(!currentUser){m.innerHTML='<a href="login.html">↪ Войти</a><a href="register.html">＋ Регистрация</a>';document.getElementById('topUserLabel').textContent='Войти';document.getElementById('topAvatar').src=(currentPage==='admin'?'../':'')+'user/ava/default.png'}else{m.innerHTML=`<button onclick="showPage('profile')">◉ Посмотреть профиль</button><button onclick="showPage('favorites')">♥ Любимые игры</button><button onclick="showPage('favorites')">♥ Любимые реакции</button><button onclick="showPage('settings')">⚙ Настройки</button>${isGod()?'<button onclick="showPage(\'admin\')">♛ Управление аккаунтами</button>':''}<button onclick="logout()">↪ Выйти</button>`;document.getElementById('topUserLabel').textContent=currentUser.name;document.getElementById('topAvatar').src=currentUser.avatar||((currentPage==='admin'?'../':'')+'user/ava/default.png')}document.getElementById('adminNav').classList.toggle('hidden',!isGod())}
 function editOwnProfile(){let u=currentUser;openModal(`<h2>Редактирование профиля</h2><form class="formgrid" onsubmit="saveOwnProfile(event)"><div><label class="label">Имя</label><input name="name" value="${esc(u.name)}" required></div><div><label class="label">Новая аватарка (можно загрузить свою)</label><input name="avatar" type="file" accept="image/*"></div><div><label class="label">Или путь к стандартной аватарке</label><input name="avatarPath" placeholder="user/ava/avatar01.png" value="${esc(u.avatar||'')}"></div><button class="btn primary">Сохранить</button></form>`)}
-async function saveOwnProfile(e){e.preventDefault();let f=new FormData(e.target),u=db.users.find(x=>x.id===currentUser.id);u.name=f.get('name');let file=f.get('avatar');if(file&&file.size)u.avatar=await fileToData(file);else if(f.get('avatarPath'))u.avatar=f.get('avatarPath');currentUser=u;save();closeModal();render();toast('Профиль обновлён')}
+async function saveOwnProfile(e){
+  e.preventDefault();
+
+  const f = new FormData(e.target);
+  const u = db.users.find(x => x.id === currentUser.id);
+
+  if(!u) return;
+
+  const oldName = u.name;
+  const oldAvatar = u.avatar;
+
+  try {
+    u.name = String(f.get('name')).trim();
+
+    const file = f.get('avatar');
+
+    if(file && file.size){
+      u.avatar = await fileToData(file);
+    } else {
+      const path = String(f.get('avatarPath') || '').trim();
+      if(path) u.avatar = path;
+    }
+
+    save();
+
+    currentUser = u;
+    closeModal();
+    renderMenu();
+    render();
+
+    toast('Аватарка и профиль обновлены');
+
+  } catch(error) {
+    u.name = oldName;
+    u.avatar = oldAvatar;
+    currentUser = u;
+
+    console.error('Ошибка сохранения аватарки:',error);
+    toast('Не удалось сохранить аватарку. Попробуйте изображение поменьше.');
+  }
+}
 function renderAdmin(c){if(!isGod()){c.innerHTML='<div class="empty">Доступ только для роли «Бог».</div>';return}c.innerHTML=`<div class="panel"><div class="sectionhead"><h2>Пользователи</h2><span class="muted">${db.users.length} аккаунтов</span></div><div class="notice">Только супер-администратор может менять роли, блокировать и удалять аккаунты. Хантерио может управлять контентом, но не пользователями.</div>${db.users.map(u=>`<div class="adminrow"><div><b>${esc(u.name)}</b><div class="muted" style="font-size:11px">@${esc(u.login)}</div></div><div>${roleBadge(u.role)}</div><select id="role-${u.id}">${Object.entries(ROLE_INFO).map(([k,r])=>`<option value="${k}" ${u.role===k?'selected':''}>${r.name}</option>`).join('')}</select><div style="display:flex;gap:5px"><button class="btn small" onclick="changeRole('${u.id}')">Сохранить</button>${u.id!=='u-god'?`<button class="btn small danger" onclick="deleteUser('${u.id}')">Удалить</button>`:''}</div></div>`).join('')}</div><div class="panel" style="margin-top:14px"><h3>Визуализация ролей</h3><p class="muted">Для каждой роли можно указать PNG или GIF. Замените файлы в папке user/roles/ либо измените пути в ROLE_INFO.</p>${Object.entries(ROLE_INFO).map(([k,r])=>`<div class="adminrow"><div>${r.icon} <b>${r.name}</b></div><div class="muted">${esc(r.file)}</div><input id="rolefile-${k}" value="${esc(r.file)}"><button class="btn small" onclick="setRoleFile('${k}')">Путь</button></div>`).join('')}</div>`}
 function changeRole(id){let u=db.users.find(x=>x.id===id);if(!u||!isGod())return;u.role=document.getElementById('role-'+id).value;save();render();toast('Роль изменена')}
 function deleteUser(id){if(!isGod()||!confirm('Удалить аккаунт без возможности восстановления?'))return;db.users=db.users.filter(x=>x.id!==id);save();render();toast('Аккаунт удалён')}
