@@ -100,3 +100,9 @@ const act1=action;action=async(name,arg)=>{
   $('plq').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
   $('plall').onclick=()=>{const v=shown(),on=!v.every(b=>b.checked);v.forEach(b=>b.checked=on);count()};
   boxes.forEach(b=>b.onchange=count)}};
+
+// Мини-плеер в шапке: нажал на окошко — стал большим
+$('audioBtn').parentElement.insertAdjacentHTML('beforebegin','<div id="ytslot"></div>');
+$('ytslot').append($('ytbox'));
+$('ytbox').insertAdjacentHTML('beforeend','<button id="ytbig" title="Увеличить">⤢</button>');
+$('ytbig').onclick=()=>{const big=$('ytbox').classList.toggle('big');$('ytbig').textContent=big?'✕':'⤢';$('ytbig').title=big?'Свернуть':'Увеличить'};
