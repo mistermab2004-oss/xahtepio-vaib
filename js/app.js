@@ -18,7 +18,7 @@ const HOL={newyear:['🎄','Новый год','Долги в подарок н�
 let me=null,items=[],favs=new Set(),cfg={},sub='',search='';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const url=u=>/^(https?:|data:image\/|user\/)/i.test(u||'')?esc(u):'';
-const role=()=>me?.role||'guest',edit=()=>['god','hunterio','mudon'].includes(role()),act=()=>edit()||role()==='bread',rec=()=>['god','mudon','bread','leps'].includes(role());
+const role=()=>me?.role||'guest',edit=()=>['god','hunterio','mudon'].includes(role()),act=()=>edit()||role()==='bread',rec=()=>!me?.guest&&['god','mudon','bread','leps'].includes(role());
 const NOIMG="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#232b3a"/><text x="100" y="155" fill="#aab5c8" text-anchor="middle" font-family="sans-serif">Упс тут Пусто</text></svg>');
 const img=(src,cls)=>`<img class="${cls}" src="${url(src)||NOIMG}" onerror="this.onerror=null;this.src=NOIMG">`;
 const ava=p=>img(p?.avatar||C.avatars[0],'avatar big');
@@ -41,8 +41,9 @@ async function fetchAll(){if(!sb){const d=window.HV_ARCHIVE;items=[];for(const[c
  const{data:{session}}=await sb.auth.getSession();
  me=session?(await q(sb.from('profiles').select().eq('id',session.user.id).maybeSingle())):null;
  items=await q(sb.from('items').select().order('created_at'));
+ if(!session&&localStorage.getItem('hv-guest'))me={id:'guest',guest:true,name:'Лепс',role:'leps',avatar:'user/roles/leps.png'};
  cfg=Object.fromEntries((await q(sb.from('settings').select())).map(r=>[r.key,r.value]));
- favs=new Set(me?(await q(sb.from('favorites').select('item_id'))).map(r=>r.item_id):[])}
+ favs=new Set(me?.guest?JSON.parse(localStorage.getItem('hv-gfav')||'[]'):me?(await q(sb.from('favorites').select('item_id'))).map(r=>r.item_id):[])}
 function card(x){const a=(t,n,c)=>btn(t,n+':'+x.id,c);let b='';
  if(x.pending){if(edit())b=a('Согласиться','approve','good')+a('Отказать','del','danger')}
  else if(act()){const c=tree.find(c=>c.k===x.cat),m={passed:['move.passed','good'],abandoned:['move.abandoned','danger'],send:['send',''],debt:['move.debts',''],watched:['move.filmed','good'],rehab:['rehab','good']};b=(c?.s[x.sub]?.b??c?.b??[]).map(k=>a(BTN[k],...m[k])).join('')}
@@ -52,17 +53,17 @@ function card(x){const a=(t,n,c)=>btn(t,n+':'+x.id,c);let b='';
  const pic=img(x.poster,'poster'),link=url(x.link);
  return `<article class="card"><div class="posterwrap">${link?`<a href="${link}" target="_blank" rel="noopener">${pic}</a>`:pic}<button class="heart ${favs.has(x.id)?'on':''}" data-a="fav:${x.id}">${favs.has(x.id)?'♥':'♡'}</button>${status}</div><div class="cardbody"><div class="cardtitle">${esc(x.title)}</div><div class="cardmeta">${x.type==='reaction'?'Реакция':'Игра'} · ${esc(x.added_name||'Архив')}</div></div><div class="cardactions">${b}</div></article>`}
 const grid=l=>l.length?`<div class="grid">${l.map(card).join('')}</div>`:'<div class="empty">Упс тут Пусто</div>';
-const need=()=>me?'':'<div class="panel">Сначала <a href="#/login">войди</a> или <a href="#/register">зарегистрируйся</a>.</div>';
+const need=()=>me&&!me.guest?'':'<div class="panel">Сначала <a href="#/login">войди</a> или <a href="#/register">зарегистрируйся</a>.</div>';
 const PAGES={
  lib(cat){const s=SUBS[cat];if(s&&!(sub in s))sub=Object.keys(s)[0];
   const list=items.filter(x=>x.cat===cat&&(!s||(cat==='recommendations'?x.type===sub:(x.sub in s?x.sub:Object.keys(s)[0])===sub))&&x.title.toLowerCase().includes(search.toLowerCase()));
   const count=t=>items.filter(x=>x.cat==='reactions'&&x.sub===t).length;
   return [CATS.find(c=>c[0]===cat)[1],`<div class="toolbar"><input id="search" placeholder="Поиск..." value="${esc(search)}">${edit()&&cat!=='recommendations'?btn('＋ Добавить','add:'+cat,'primary'):''}</div>${s?`<div class="tabsrow">${Object.entries(s).map(([k,n])=>`<button class="subtab ${k===sub?'active':''}" data-a="sub:${k}">${n}</button>`).join('')}</div>`:''}${cat==='reactions'?`<p class="muted">Надо снять: ${count('toFilm')} · Отснято: ${count('filmed')}</p>`:''}${cat==='recommendations'?(rec()?'<div class="recommend-empty" data-a="recommend"><div><div class="plus">＋</div><b>Добавить рекомендацию</b></div></div><br>':''):''}<div id="list">${grid(list)}</div>`]},
  login:()=>auth(false),register:()=>auth(true),
- profile:async()=>{if(!me)return['Профиль',need()];const p=await q(sb.from('personal').select());const m=MOODS[me.mood]||MOODS.online;
+ profile:async()=>{if(me?.guest)return['Гость',`<div class="panel">${ava(me)}<h2>Лепс</h2>${badge('leps')}<p>Гость может смотреть архивы, переходить на YouTube и Steam, ставить сердечки (хранятся в этом браузере) и крутить рулетку. Чтобы рекомендовать и дружить, зарегистрируйся.</p></div>`];if(!me)return['Профиль',need()];const p=await q(sb.from('personal').select());const m=MOODS[me.mood]||MOODS.online;
   return['Профиль',`<div class="panel">${ava(me)}<h2>${esc(me.name)}</h2>${badge(me.role)} ${glow(me.status||m[0],m[1])}<div class="actions">${btn('Изменить','me')}</div></div><h3>Мои списки (видишь только ты)</h3>${btn('＋ Игра или видео','mine')}<div class="grid">${p.map(x=>`<article class="card"><a href="${url(x.link)||'#/profile'}" target="_blank" rel="noopener">${img(x.poster,'poster')}</a><div class="cardbody">${esc(x.title)}</div><div class="cardactions">${btn('Удалить','unmine:'+x.id,'danger')}</div></article>`).join('')}</div>`]},
- games:()=>['Любимые игры',need()||grid(items.filter(x=>favs.has(x.id)&&x.type==='game'))],
- videos:()=>['Любимые реакции',need()||grid(items.filter(x=>favs.has(x.id)&&x.type==='reaction'))],
+ games:()=>['Любимые игры',(!me&&need())||grid(items.filter(x=>favs.has(x.id)&&x.type==='game'))],
+ videos:()=>['Любимые реакции',(!me&&need())||grid(items.filter(x=>favs.has(x.id)&&x.type==='reaction'))],
  cats:()=>['Категории — '+ARCH[arch].name,!edit()?'<div class="empty">Нет прав</div>':(role()==='god'?btn('＋ Категория','newcat','primary'):'')+tree.filter(c=>c.k!=='recommendations').map(c=>`<div class="notice row"><b>${c.n}</b>${btn('Кнопки','btns:'+c.k)}${btn('＋ Подкатегория','newsub:'+c.k)}${role()==='god'?btn('✕','delcat:'+c.k,'danger'):''}</div>`+Object.entries(c.s).map(([k,v])=>`<div class="row sublist">↳ ${esc(v.n)} ${btn('Кнопки',`btns:${c.k}.${k}`)}${btn('✕',`delcat:${c.k}.${k}`,'danger')}</div>`).join('')).join('')],
  users:()=>people(false),friends:()=>people(true),
  history:async()=>{const h=sb?await q(sb.from('history').select().order('at',{ascending:false}).limit(200)):[];const n={};h.forEach(r=>n[r.who]=(n[r.who]||0)+1);
@@ -73,8 +74,8 @@ const PAGES={
 };
 function auth(reg){setTimeout(()=>{const f=$('auth');if(f)f.onsubmit=async e=>{e.preventDefault();if(!sb)return toast('Сначала подключи базу: js/config.js');const d=Object.fromEntries(new FormData(f)),cred={email:d.login.toLowerCase()+MAIL,password:d.password};
   await q(reg?sb.auth.signUp({...cred,options:{data:{name:d.name}}}):sb.auth.signInWithPassword(cred));await load();location.hash='#/profile'}});
- return[reg?'Регистрация':'Вход',`<div class="panel narrow"><form id="auth" class="formgrid">${reg?inp('name','Имя','','required maxlength="30"'):''}${inp('login','Логин (латиницей)','','required pattern="[A-Za-z0-9_]{3,24}"')}${inp('password','Пароль','','type="password" required minlength="6"')}<button class="btn primary">${reg?'Создать аккаунт':'Войти'}</button></form><p><a href="#/${reg?'login':'register'}">${reg?'Уже есть аккаунт':'Регистрация'}</a></p></div>`]}
-async function people(only){const title=only?'Друзья':'Пользователи';if(!me)return[title,need()];const[u,f]=await Promise.all([q(sb.from('profiles').select()),q(sb.from('friends').select())]);
+ return[reg?'Регистрация':'Вход',`<div class="panel narrow"><form id="auth" class="formgrid">${reg?inp('name','Имя','','required maxlength="30"'):''}${inp('login','Логин (латиницей)','','required pattern="[A-Za-z0-9_]{3,24}"')}${inp('password','Пароль','','type="password" required minlength="6"')}<button class="btn primary">${reg?'Создать аккаунт':'Войти'}</button></form><p><a href="#/${reg?'login':'register'}">${reg?'Уже есть аккаунт':'Регистрация'}</a></p>${btn('👁️ Войти как гость (Лепс)','guest')}</div>`]}
+async function people(only){const title=only?'Друзья':'Пользователи';if(!me||me.guest)return[title,need()];const[u,f]=await Promise.all([q(sb.from('profiles').select()),q(sb.from('friends').select())]);
  return[title,u.filter(p=>p.id!==me.id).map(p=>{const r=f.find(x=>x.from_id===p.id||x.to_id===p.id);if(only&&!r)return'';const m=MOODS[p.mood]||MOODS.online;
   const b=!r?btn('Запрос дружбы','ask:'+p.id):r.accepted?'✅ Друг '+btn('Убрать','unfriend:'+p.id):r.to_id===me.id?btn('Принять','accept:'+p.id,'good')+btn('Отклонить','unfriend:'+p.id,'danger'):'⏳ Отправлено '+btn('Отменить','unfriend:'+p.id);
   return `<div class="notice row">${ava(p)}<b>${esc(p.name)}</b>${badge(p.role)}${glow(p.status||m[0],m[1])}${b}</div>`}).join('')||'<div class="empty">Упс тут Пусто</div>']}
@@ -87,6 +88,10 @@ async function read(d){const link=d.link||'';return{title:d.title,link,yt:d.yt||
 async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='sub'){sub=arg;return route()}
  if(name==='arch'){arch=arg;localStorage.setItem('hv-arch',arg);$('archPanel').classList.remove('show');sub='';search='';await load();location.hash='#/passed';return route()}
+ if(name==='guest'){localStorage.setItem('hv-guest','1');await load();location.hash='#/passed';return route()}
+ if(name==='random'){const l=items.filter(x=>['party','debts','unpassed'].includes(x.cat)),x=l[Math.floor(Math.random()*l.length)];return modal(x?`<h2>🎲 Сегодня выпало</h2><div class="grid">${card(x)}</div>`:'<h2>Пока не из чего выбирать</h2>')}
+ if(name==='fav'&&me?.guest){favs.has(arg)?favs.delete(arg):favs.add(arg);localStorage.setItem('hv-gfav',JSON.stringify([...favs]));return route()}
+ if(name==='logout'&&me?.guest){localStorage.removeItem('hv-guest');await load();location.hash='#/passed';return route()}
  if(name==='theme'){localStorage.setItem('hv-theme',arg);return theme()}
  if(!sb)return toast('Сначала подключи базу: js/config.js');
  if(!me)return location.hash='#/login';
@@ -131,7 +136,7 @@ function theme(){const d=new Date(),md=(d.getMonth()+1)*100+d.getDate(),auto=md>
 async function route(){let p=location.hash.slice(2)||'passed';const inbox=edit()&&items.some(x=>x.cat==='inbox');if(p==='inbox'&&!inbox)p='passed';const cat=CATS.some(c=>c[0]===p);
  $('nav').innerHTML=CATS.filter(c=>c[0]!=='inbox'||inbox).map(([k,n])=>`<a class="tab ${k===p?'active':''}" href="#/${k}">${n}<span class="count">${items.filter(x=>x.cat===k).length}</span></a>`).join('');
  $('profileBtn').innerHTML=me?ava(me)+esc(me.name)+' ⌄':'Войти ⌄';
- $('profileMenu').innerHTML=(me?[['profile','👤 Мой профиль'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['users','👥 Пользователи'],['friends','🤝 Друзья'],['history','📊 Изменения'],['settings','⚙ Настройки'],...(edit()?[['cats','🗂️ Категории']]:[]),...(role()==='god'?[['admin','👑 Управление']]:[])]:[['login','Войти'],['register','Регистрация'],['settings','⚙ Настройки']]).map(([k,n])=>`<a href="#/${k}">${n}</a>`).join('')+(['god','hunterio'].includes(role())?'<a href="schedule.html" target="_blank">🗓️ Расписание</a>'+btn('⬇ Из YouTube','import'):'')+(me?btn('↪ Выйти','logout'):'');
+ $('profileMenu').innerHTML=(me?.guest?[['profile','👁️ Гость'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['register','Регистрация'],['login','Войти'],['settings','⚙ Настройки']]:me?[['profile','👤 Мой профиль'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['users','👥 Пользователи'],['friends','🤝 Друзья'],['history','📊 Изменения'],['settings','⚙ Настройки'],...(edit()?[['cats','🗂️ Категории']]:[]),...(role()==='god'?[['admin','👑 Управление']]:[])]:[['login','Войти'],['register','Регистрация'],['settings','⚙ Настройки']]).map(([k,n])=>`<a href="#/${k}">${n}</a>`).join('')+(['god','hunterio'].includes(role())?'<a href="schedule.html" target="_blank">🗓️ Расписание</a>'+btn('⬇ Из YouTube','import'):'')+btn('🎲 Во что поиграть?','random')+(me?btn('↪ Выйти','logout'):btn('👁️ Войти как гость','guest'));
  const A=ARCH[arch];document.title=A.name;$('logo').src=`user/system/${A.logo}.png`;$('logo').alt=A.name;document.querySelector('link[rel=icon]').href=`user/system/${A.icon}.png`;
  $('archPanel').innerHTML=Object.entries(ARCH).map(([k,v])=>`<button class="btn ${k===arch?'primary':''}" data-a="arch:${k}">${v.name}</button>`).join('');
  let title,html;if(role()==='demon'){[title,html]=['⛔ Бан','<div class="empty">Этот аккаунт заблокирован.</div>'+btn('Выйти','logout')]}
