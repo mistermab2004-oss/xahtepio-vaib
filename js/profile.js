@@ -7,7 +7,7 @@ function pcard(p,extra=''){const s=p.style||{},g=hex(s.glow);
  return `<div class="pcard" style="${bgi(s.bg)}"><div class="pban" style="background-color:${hex(s.color)||'#5a1020'};${bgi(s.banner)}"></div><div class="pava">${img(p.avatar||C.avatars[0],'pimg')}${pic(s.avframe)?`<img class="pframe" src="${pic(s.avframe)}">`:''}</div><div class="pbody"><h2 class="${pic(s.badge)?'plate':''}" style="${g?`color:${g};text-shadow:0 0 12px ${g};`:''}${bgi(s.badge)}">${esc(p.name)}</h2><div class="muted">@${esc(p.login)}</div>${badge(p.role)} ${glow(p.status||MOODS[p.mood]?.[0]||'В сети',MOODS[p.mood]?.[1]||'#36c98f')}${s.bio?`<p>${esc(s.bio)}</p>`:''}${extra}</div>${pic(s.frame)?`<img class="cframe" src="${pic(s.frame)}">`:''}</div>`}
 async function showProfile(id){const p=await q(sb.from('profiles').select().eq('id',id).single()),ids=new Set(await q(sb.rpc('user_favs',{u:id}))),own=me?.id===id;
  const list=(t,type)=>{const l=all.filter(x=>ids.has(x.id)&&x.type===type);return `<h4>${t}</h4><div class="mini">${l.map(x=>`<a href="${url(x.yt||x.link)||'#'}" target="_blank" rel="noopener">${img(x.poster,'poster')}<span>${esc(x.title)}</span></a>`).join('')||'<span class="muted">Пусто или закрыто</span>'}</div>`};
- modal(pcard(p,(own?btn('🎨 Оформление','style','primary'):'')+list('♥ Игры','game')+list('♥ Реакции','reaction')))}
+ modal(pcard(p,own?btn('🎨 Оформление','style','primary'):'')+list('♥ Игры','game')+list('♥ Реакции','reaction'))}
 async function upload(f){if(!f?.size)return '';if(f.size>5242880){toast('Файл больше 5 МБ');return ''}const path=`${me.id}/${Date.now()}-${Math.random().toString(36).slice(2,7)}.${f.type.split('/')[1]}`;
  await q(sb.storage.from('media').upload(path,f));return sb.storage.from('media').getPublicUrl(path).data.publicUrl}
 const file=n=>`<input type="file" name="${n}" accept="image/png,image/jpeg,image/gif,image/webp">`;
@@ -40,3 +40,6 @@ const prevAction=action;action=async(name,arg)=>{
 const prevRoute=route;route=async()=>{await prevRoute();if(!me||me.guest)return;
  $('profileMenu').insertAdjacentHTML('afterbegin',pcard(me,btn('👤 Открыть профиль','view:'+me.id)+btn('🎨 Оформление','style'))+(role()==='god'?btn('🎨 Украшения сайта','decor'):''))};
 for(const page of['users','friends']){const base=PAGES[page];PAGES[page]=async()=>{const[t,h]=await base();return[t,h.replace(/<div class="notice row">(.*?)<\/div>/g,(m,b)=>{const id=b.match(/data-a="(?:ask|accept|unfriend):([0-9a-f-]{36})"/)?.[1];return id?`<div class="notice row">${b}${btn('👤 Профиль','view:'+id)}</div>`:m})]}}
+
+const plainProfile=PAGES.profile;PAGES.profile=async()=>{const[t,h]=await plainProfile();if(!me||me.guest)return[t,h];
+ return[t,pcard(me,btn('Изменить','me')+btn('🎨 Оформление','style'))+h.slice(h.indexOf('<h3>'))]};

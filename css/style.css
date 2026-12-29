@@ -67,3 +67,7 @@ body.holiday-newyear{--accent:#40c8a0;--accent2:#8ddfff;background:radial-gradie
 .mimg{width:100%;height:100%;border-radius:50%;object-fit:cover}.mframe{position:absolute;inset:-8px;width:62px;height:62px;pointer-events:none}
 .plate{display:inline-block;min-width:150px;padding:6px 18px;border-radius:8px;background-size:cover;background-position:center;font-weight:900}
 .talk .msg .mcol>div{font-size:15px;margin-top:4px}
+/* карточка профиля: один размер везде, содержимое внутри рамки */
+.pcard{width:360px;max-width:100%;margin:0 auto 12px;padding:34px 28px}
+#profileMenu{min-width:min(384px,92vw)}
+.pcard .pban{border-radius:10px}.pcard .pava{margin:-42px 0 0 8px}.pcard .pbody{margin:8px 0 0}.pcard .cframe{object-fit:fill}
