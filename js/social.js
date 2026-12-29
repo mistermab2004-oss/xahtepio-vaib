@@ -28,6 +28,7 @@ const baseAction=action;action=async(name,arg)=>{
  if(name==='comments')return showComments(arg);
  if(!['chats','chat','newchat','chatdel','cdel','bell'].includes(name)){if(['accept','unfriend'].includes(name))closeModal();return baseAction(name,arg)}
  if(!user())return;
+ if(['chats','newchat','bell'].includes(name))await social();
  if(name==='chats')return showChats();
  if(name==='chat')return showChat(arg);
  if(name==='cdel'){const[cid,item]=arg.split('.');await q(sb.from('comments').delete().eq('id',cid));await social();return showComments(item)}
@@ -48,3 +49,4 @@ $('profileBtn').parentElement.insertAdjacentHTML('beforebegin','<button class="i
 new MutationObserver(()=>{if(!$('modalBack').classList.contains('show'))openView=null}).observe($('modalBack'),{attributes:true});
 let st;const ping=()=>{clearTimeout(st);st=setTimeout(async()=>{await social();badges();if(openView&&!$('say')?.t.value)openView()},500)};
 if(sb){const ch=sb.channel('social');for(const table of['comments','messages','friends','chats'])ch.on('postgres_changes',{event:'*',schema:'public',table},ping);ch.subscribe()}
+load().then(badges);
