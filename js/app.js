@@ -48,7 +48,7 @@ function card(x){const a=(t,n,c)=>btn(t,n+':'+x.id,c);let b='';
  if(x.pending){if(edit())b=a('Согласиться','approve','good')+a('Отказать','del','danger')}
  else if(act()){const c=tree.find(c=>c.k===x.cat),m={passed:['move.passed','good'],abandoned:['move.abandoned','danger'],send:['send',''],debt:['move.debts',''],watched:['move.filmed','good'],rehab:['rehab','good']};b=(c?.s[x.sub]?.b??c?.b??[]).map(k=>a(BTN[k],...m[k])).join('')}
  if(!x.pending&&url(x.yt))b+=`<a class="btn yt" href="${url(x.yt)}" target="_blank" rel="noopener">📺 Смотреть</a>`;
- if(edit()&&!x.pending)b+=a('⇄','shift')+a('✎','edit');
+ if(edit()&&!x.pending)b+=(x.cat==='inbox'?a('⇄','shift'):'')+a('✎','edit');
  const status=['fnf','mods','comics','reactions'].includes(x.cat)&&(x.status||act())?`<button class="posterbadge" data-a="status:${x.id}">${glow(x.status||'Статус ✎',x.color)}</button>`:'';
  const pic=img(x.poster,'poster'),link=url(x.link);
  return `<article class="card"><div class="posterwrap">${link?`<a href="${link}" target="_blank" rel="noopener">${pic}</a>`:pic}<button class="heart ${favs.has(x.id)?'on':''}" data-a="fav:${x.id}">${favs.has(x.id)?'♥':'♡'}</button>${status}</div><div class="cardbody"><div class="cardtitle">${esc(x.title)}</div><div class="cardmeta">${x.type==='reaction'?'Реакция':'Игра'} · ${esc(x.added_name||'Архив')}</div></div><div class="cardactions">${b}</div></article>`}
@@ -96,7 +96,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(!sb)return toast('Сначала подключи базу: js/config.js');
  if(!me)return location.hash='#/login';
  const save=async()=>{await q(sb.from('settings').upsert({key:'cats:'+arch,value:tree}));await load()},[ck,sk]=(arg||'').split('.'),C0=tree.find(c=>c.k===ck),id='c'+Date.now();
- if(name==='shift'){const l=[];tree.filter(c=>c.k!=='recommendations').forEach(c=>{const e=Object.entries(c.s);e.length?e.forEach(([k,v])=>l.push([c.n+' › '+esc(v.n),c.k,k])):l.push([c.n,c.k,''])});return choose('Куда переместить?',l,(cat,s)=>q(sb.from('items').update({cat,sub:s,type:cat==='reactions'?'reaction':'game'}).eq('id',arg)))}
+ if(name==='shift'){if(!edit()||x?.cat!=='inbox')return;const l=[];tree.filter(c=>c.k!=='recommendations').forEach(c=>{const e=Object.entries(c.s);e.length?e.forEach(([k,v])=>l.push([c.n+' › '+esc(v.n),c.k,k])):l.push([c.n,c.k,''])});return choose('Куда переместить?',l,(cat,s)=>q(sb.from('items').update({cat,sub:s,type:cat==='reactions'?'reaction':'game'}).eq('id',arg)))}
  if(name==='newcat')return form('Новая категория',inp('n','Название','','required'),async d=>{tree.push({k:id,n:d.n,b:[],s:{}});await save()});
  if(name==='newsub')return form('Новая подкатегория',inp('n','Название','','required'),async d=>{C0.s[id]={n:d.n};await save()});
  if(name==='delcat'){if(!confirm('Убрать? Карточки останутся в базе.'))return;if(sk)delete C0.s[sk];else tree=tree.filter(c=>c!==C0);await save();return route()}
