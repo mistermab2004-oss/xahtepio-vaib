@@ -75,3 +75,7 @@ body.holiday-newyear{--accent:#40c8a0;--accent2:#8ddfff;background:radial-gradie
 .grid>.recommend-empty{height:auto;min-height:360px;margin:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;cursor:pointer}
 .posterbadge.stack{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 #ytbox{position:fixed;left:8px;bottom:8px;z-index:30;width:200px;height:200px;border-radius:12px;overflow:hidden;box-shadow:0 6px 24px #000a}
+.card.pl{border-color:#e9474e;box-shadow:5px -5px 0 -1px #5a2233,10px -10px 0 -2px #341722;overflow:visible}.card.pl .posterwrap{border-radius:14px 14px 0 0;overflow:hidden}
+.plstrip{display:flex;align-items:center;gap:4px;padding:6px;background:#2a121a;cursor:pointer}.plmini{width:28%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}.plstrip span{margin-left:auto;font-size:11px;font-weight:900}
+.pllist{display:grid;gap:8px;max-height:55vh;overflow:auto;margin-bottom:12px}.pllist a{display:flex;gap:10px;align-items:center;padding:6px;border-radius:10px;background:#ffffff0d;text-decoration:none}.plthumb{width:128px;flex:0 0 128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
+.plpick{position:sticky;top:0;background:#171d29;padding:6px 0;z-index:2}

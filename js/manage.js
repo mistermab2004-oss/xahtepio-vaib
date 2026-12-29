@@ -83,3 +83,20 @@ const route0=route;route=async()=>{await route0();
  const sig=arch+JSON.stringify(tracks(arch));if(sig!==shown){const first=!shown;shown=sig;
   if(first){listArch=arch;pos=0;if(tracks(arch)[0].u!==DEFAULT_TRACK.u)await startTrack(true);else label()}else await switchTo(arch)}};
 load().then(()=>route());
+
+// Плейлисты: превью и «выделить все»
+const thumb=u=>{const id=ytid(u||'').v;return id?`https://i.ytimg.com/vi/${id}/mqdefault.jpg`:''};
+const card1=card;card=x=>{const h=card1(x),l=x.list;if(!l?.length)return h;
+ const strip=`<div class="plstrip" data-a="list:${x.id}">${l.slice(0,3).map(v=>img(thumb(v.u),'plmini')).join('')}<span>${l.length} видео</span></div>`;
+ return h.replace('<article class="card">','<article class="card pl">').replace('<div class="cardbody">',()=>strip+'<div class="cardbody">')};
+const act1=action;action=async(name,arg)=>{
+ if(name==='list'){const x=items.find(i=>i.id===arg);if(!x)return;
+  return modal(`<h2>📚 ${esc(x.title)}</h2><p class="muted">${x.list?.length||0} видео</p><div class="pllist">${(x.list||[]).map((v,i)=>`<a href="${url(v.u)}" target="_blank" rel="noopener">${img(thumb(v.u),'plthumb')}<span><b>${i+1}.</b> ${esc(v.t)}</span></a>`).join('')}</div>${edit()?btn('＋ Добавить видео','addvid:'+arg,'primary'):''}`)}
+ await act1(name,arg);
+ if(name==='merge'||name==='addvid'){const boxes=[...$('modal').querySelectorAll('form input[type=checkbox]')];if(!boxes.length)return;
+  boxes[0].closest('label').insertAdjacentHTML('beforebegin','<div class="row plpick"><input id="plq" placeholder="Поиск по названию"><button type="button" class="btn" id="plall">☑ Выделить все</button><span class="muted" id="plcount">Выбрано: 0</span></div>');
+  const shown=()=>boxes.filter(b=>!b.closest('label').hidden),count=()=>$('plcount').textContent='Выбрано: '+boxes.filter(b=>b.checked).length;
+  $('plq').oninput=e=>boxes.forEach(b=>{const l=b.closest('label');l.hidden=!l.textContent.toLowerCase().includes(e.target.value.toLowerCase())});
+  $('plq').onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+  $('plall').onclick=()=>{const v=shown(),on=!v.every(b=>b.checked);v.forEach(b=>b.checked=on);count()};
+  boxes.forEach(b=>b.onchange=count)}};
