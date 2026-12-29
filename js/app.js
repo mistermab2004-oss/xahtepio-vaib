@@ -28,7 +28,7 @@ const btn=(t,a,c='')=>`<button class="btn ${c}" data-a="${esc(a)}">${t}</button>
 function toast(t){const n=document.createElement('div');n.className='toast';n.textContent=t;document.body.append(n);setTimeout(()=>n.remove(),3500)}
 async function q(p){const{data,error}=await p;if(error){toast(error.message);throw error}return data}
 const modal=h=>{$('modal').innerHTML=h;$('modalBack').classList.add('show')},closeModal=()=>$('modalBack').classList.remove('show');
-function form(title,fields,done){modal(`<h2>${title}</h2><form class="formgrid">${fields}<button class="btn primary">Готово</button></form>`);$('modal').querySelector('form').onsubmit=async e=>{e.preventDefault();await done(Object.fromEntries(new FormData(e.target)));closeModal();route()}}
+function form(title,fields,done){modal(`<h2>${title}</h2><form class="formgrid">${fields}<button class="btn primary">Готово</button></form>`);$('modal').querySelector('form').onsubmit=async e=>{e.preventDefault();const f=e.target;if(f.busy)return;f.busy=true;await done(Object.fromEntries(new FormData(e.target)));closeModal();route()}}
 const inp=(n,l,v='',x='')=>`<label class="label">${l}<input name="${n}" value="${esc(v)}" ${x}></label>`;
 const sel=(n,l,o,v)=>`<label class="label">${l}<select name="${n}">${Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('')}</select></label>`;
 async function picture(file,size=300){if(!file?.size)return '';if(file.type==='image/gif'){if(file.size>200000){toast('GIF больше 200 КБ');return ''}return new Promise(r=>{const f=new FileReader;f.onload=()=>r(f.result);f.readAsDataURL(file)})}
@@ -40,7 +40,8 @@ const norm=t=>String(t).toLowerCase().replace(/\(.*?\)|\[.*?\]|прохожде�
 const clean=t=>String(t).replace(/\(.*?\)|\[.*?\]|прохождение|#\d+|\|.*/gi,'').trim();
 async function steam(title){const{data,error}=await sb.functions.invoke('steam',{body:{term:clean(title)}});if(error)throw error;return data.map(g=>({name:g.name,link:`https://store.steampowered.com/app/${g.id}/`,poster:`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${g.id}/library_600x900.jpg`}))}
 const exact=async t=>(await steam(t)).find(g=>norm(g.name)===norm(t));
-async function load(){await fetchAll();applyCats();all=items;items=all.filter(x=>(x.arch||'hunter')===arch)}
+const uniq=l=>[...new Map(l.map(v=>[v.u,v])).values()];
+async function load(){await fetchAll();items.forEach(i=>{if(i.list)i.list=uniq(i.list)});applyCats();all=items;items=all.filter(x=>(x.arch||'hunter')===arch)}
 async function fetchAll(){if(!sb){const d=window.HV_ARCHIVE;items=[];for(const[cat,v]of Object.entries(d))for(const[s,l]of Object.entries(Array.isArray(v)?{'':v}:v))l.forEach((x,i)=>items.push({...x,id:cat+s+i,cat,sub:s,type:cat==='reactions'?'reaction':'game'}));return}
  const{data:{session}}=await sb.auth.getSession();
  me=session?(await q(sb.from('profiles').select().eq('id',session.user.id).maybeSingle())):null;
@@ -101,7 +102,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='addvid'){if(!edit()||!x)return;const l=items.filter(i=>i.id!==arg&&(i.cat===x.cat||i.cat==='inbox')&&!i.list?.length&&url(i.yt||i.link));
   return form('Добавить в плейлист',inp('t','Название видео')+inp('u','Ссылка на видео','','type="url"')+(l.length?'<p class="muted">или отметь готовые карточки (они переедут в плейлист)</p>':'')+l.map(i=>`<label class="row"><input type="checkbox" class="chk" name="${i.id}">${esc(i.title)}</label>`).join(''),async d=>{const p=l.filter(i=>i.id in d),add=p.map(i=>({t:i.title,u:i.yt||i.link}));
    if(d.u)add.unshift({t:d.t||'Видео '+((x.list?.length||0)+1),u:d.u});if(!add.length)return toast('Нечего добавлять');
-   await q(sb.from('items').update({list:[...(x.list||[]),...add]}).eq('id',arg));if(p.length)await q(sb.from('items').delete().in('id',p.map(i=>i.id)));await load();toast('Добавлено видео: '+add.length)})}
+   await q(sb.from('items').update({list:uniq([...(x.list||[]),...add])}).eq('id',arg));if(p.length)await q(sb.from('items').delete().in('id',p.map(i=>i.id)));await load();toast('Добавлено видео: '+add.length)})}
  if(name==='theme'){localStorage.setItem('hv-theme',arg);return theme()}
  if(!sb)return toast('Сначала подключи базу: js/config.js');
  if(!me)return location.hash='#/login';
@@ -130,7 +131,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='wipe'){if(!edit()||!confirm('Удалить ВСЕ карточки из «Разобрать» в этом архиве? Вернуть будет нельзя.'))return;await q(sb.from('items').delete().eq('cat','inbox').eq('arch',arch))}
  if(name==='merge'){if(!edit())return;const l=items.filter(i=>i.cat===arg&&(!SUBS[arg]||(i.sub in SUBS[arg]?i.sub:Object.keys(SUBS[arg])[0])===sub)&&(i.list?.length||url(i.yt)||url(i.link)));
   return form('Собрать плейлист',inp('n','Название плейлиста','','required')+l.map(i=>`<label class="row"><input type="checkbox" class="chk" name="${i.id}">${esc(i.title)}</label>`).join(''),async d=>{const p=l.filter(i=>i.id in d);if(p.length<2)return toast('Отметь хотя бы две карточки');
-   await q(sb.from('items').insert({title:d.n,arch,cat:arg,sub:p[0].sub||'',type:p[0].type,poster:p[0].poster,added_name:me.name,list:p.flatMap(i=>i.list?.length?i.list:[{t:i.title,u:i.yt||i.link}])}));
+   await q(sb.from('items').insert({title:d.n,arch,cat:arg,sub:p[0].sub||'',type:p[0].type,poster:p[0].poster,added_name:me.name,list:uniq(p.flatMap(i=>i.list?.length?i.list:[{t:i.title,u:i.yt||i.link}]))}));
    await q(sb.from('items').delete().in('id',p.map(i=>i.id)));await load()})}
  if(name.startsWith('move.'))await move(arg,name.slice(5));
  else if(name==='send')return choose('Куда отправить?',[['Долги (Точно)','debts','toch'],['Пройдено','passed'],['Не пройдено','unpassed'],['На вечерок','party']],(c,s)=>move(arg,c,s));
