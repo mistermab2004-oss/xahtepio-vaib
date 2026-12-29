@@ -11,7 +11,7 @@ const BTN={passed:'Пройдено',abandoned:'Заброшено',send:'Отп
 const DB={unpassed:['passed','abandoned'],debts:['send','abandoned'],unlikely:['debt'],reactions:['watched','abandoned'],abandoned:['rehab']};
 function applyCats(){const h=arch==='hunter';tree=cfg['cats:'+arch]||[...DEF,['inbox','📥 Разобрать']].map(([k,n])=>{const s={};if(k!=='recommendations'&&(h||k==='reactions'))for(const[a,t]of Object.entries(DSUB[k]||{}))if(h||a!=='toPodd')s[a]={n:t,...(a==='filmed'?{b:[]}:a==='abandoned'?{b:['rehab']}:{})};return{k,n,b:DB[k]||[],s}});
  if(!tree.some(c=>c.k==='shorts'))tree.push({k:'shorts',n:'📱 Шортсы',b:[],s:{}});
- {const i=tree.findIndex(c=>c.k==='shorts'),[sh]=tree.splice(i,1),f=tree.findIndex(c=>c.k==='fnf');tree.splice(f<0?i:f,0,sh)}
+ if(!cfg['cats:'+arch]){const i=tree.findIndex(c=>c.k==='shorts'),[sh]=tree.splice(i,1),f=tree.findIndex(c=>c.k==='fnf');tree.splice(f<0?i:f,0,sh)}
  tree.forEach(c=>c.n=c.n.replace(/[<>]/g,''));CATS=tree.map(c=>[c.k,c.n]);SUBS={};tree.forEach(c=>{if(Object.keys(c.s).length)SUBS[c.k]=Object.fromEntries(Object.entries(c.s).map(([k,v])=>[k,v.n]))});SUBS.recommendations=DSUB.recommendations}
 const auto=t=>/заброш|отмен/i.test(t)?'#ff5c6c':/готов|прочит|пройд/i.test(t)?'#4ade80':/сери|сезон/i.test(t)?'#38d9ff':/песн/i.test(t)?'#c9a0ff':/видео/i.test(t)?'#ff9f43':'#ffe066';
 const STAT=[['Жду','#ffd166'],['В процессе','#4cc9f0'],['Огонь','#ff6b35'],['Готово','#36c98f'],['Пауза','#b388ff'],['Отмена','#ff4d5e']];
@@ -55,11 +55,11 @@ async function fetchAll(){if(!sb){const d=window.HV_ARCHIVE;items=[];for(const[c
  favs=new Set(me?.guest?JSON.parse(localStorage.getItem('hv-gfav')||'[]'):me?(await q(sb.from('favorites').select('item_id'))).map(r=>r.item_id):[]);items=fresh}
 function card(x){const a=(t,n,c)=>btn(t,n+':'+x.id,c);let b='';
  if(x.pending){if(edit())b=a('Согласиться','approve','good')+a('Отказать','del','danger')}
- else if(act()){const c=tree.find(c=>c.k===x.cat),m={passed:['move.passed','good'],abandoned:['move.abandoned','danger'],send:['send',''],debt:['move.debts',''],watched:['move.filmed','good'],rehab:['rehab','good']};b=(c?.s[x.sub]?.b??c?.b??[]).map(k=>a(BTN[k],...m[k])).join('')}
+ else if(act()){const c=tree.find(c=>c.k===x.cat),m={passed:['move.passed','good'],abandoned:['move.abandoned','danger'],send:['send',''],debt:['move.debts',''],watched:['move.filmed','good'],rehab:['rehab','good']};b=(c?.s[x.sub]?.b??c?.b??[]).map(k=>m[k]?a(BTN[k],...m[k]):'').join('')}
  if(x.list?.length)b+=a('📚 Плейлист ('+x.list.length+')','list','yt');
  if(!x.pending&&url(x.yt))b+=`<a class="btn yt" href="${url(x.yt)}" target="_blank" rel="noopener">📺 Смотреть</a>`;
  if(edit()&&!x.pending)b+=(x.cat==='inbox'?a('⇄','shift'):'')+a('✎','edit');
- const status=['fnf','mods','comics','reactions'].includes(x.cat)&&(x.status||act())?`<button class="posterbadge" data-a="status:${x.id}">${glow(x.status||'Статус ✎',x.color)}</button>`:'';
+ const status=window.statusHtml?statusHtml(x):'';
  const pic=img(x.poster,'poster'),link=url(x.link);
  return `<article class="card"><div class="posterwrap">${link?`<a href="${link}" target="_blank" rel="noopener">${pic}</a>`:pic}<button class="heart ${favs.has(x.id)?'on':''}" data-a="fav:${x.id}">${favs.has(x.id)?'♥':'♡'}</button>${status}${x.list?.length?'<span class="plbadge">📚 ПЛЕЙЛИСТ</span>':''}</div><div class="cardbody"><div class="cardtitle">${esc(x.title)}</div><div class="cardmeta">${x.type==='reaction'?'Реакция':'Игра'} · ${esc(x.added_name||'Архив')}</div></div><div class="cardactions">${b}</div></article>`}
 const grid=l=>l.length?`<div class="grid">${l.map(card).join('')}</div>`:'<div class="empty">Упс тут Пусто</div>';
