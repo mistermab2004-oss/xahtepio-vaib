@@ -8,6 +8,8 @@ function statusHtml(x){const l=[...(x.status?[{t:x.status,c:x.color}]:[]),...(x.
 const myBtns=()=>cfg['cats:btns-'+arch]||[];
 const baseCats=applyCats;applyCats=()=>{baseCats();
  for(const k of['recommendations','inbox']){const i=tree.findIndex(c=>c.k===k);if(i>=0)tree.push(...tree.splice(i,1))}
+ tree.forEach(c=>{if(!c.o)return;const at=k=>{const i=c.o.indexOf(k);return i<0?c.o.length:i};c.s=Object.fromEntries(Object.entries(c.s).sort((a,b)=>at(a[0])-at(b[0])));
+  if(c.k!=='recommendations'&&Object.keys(c.s).length)SUBS[c.k]=Object.fromEntries(Object.entries(c.s).map(([k,v])=>[k,v.n]))});
  CATS=tree.map(c=>[c.k,c.n]);
  for(const k in BTN)if(k.startsWith('x'))delete BTN[k];myBtns().forEach(b=>BTN[b.id]=esc(b.n))};
 const card0=card;card=x=>{let h=card0(x);if(x.pending||!act())return h;const c=tree.find(c=>c.k===x.cat),keys=c?.s[x.sub]?.b??c?.b??[];
@@ -25,7 +27,7 @@ async function manage(arg){const[op,ck,sk]=arg.split('.'),c=tree.find(c=>c.k===c
  if(op==='bnew')return buttonForm();if(op==='bedit')return buttonForm(myBtns().find(b=>b.id===ck));
  if(op==='bdel'){if(confirm('Удалить кнопку?'))await saveBtns(myBtns().filter(b=>b.id!==ck));return}
  if(!c||(!sk&&!isGod()))return;
- if(op==='up'||op==='down'){const d=op==='up'?-1:1;if(sk){const e=Object.entries(c.s);c.s=Object.fromEntries(shift(e,e.findIndex(v=>v[0]===sk),d))}else shift(tree,tree.indexOf(c),d);return save()}
+ if(op==='up'||op==='down'){const d=op==='up'?-1:1;if(sk){const e=Object.entries(c.s);c.s=Object.fromEntries(shift(e,e.findIndex(v=>v[0]===sk),d));c.o=Object.keys(c.s)}else shift(tree,tree.indexOf(c),d);return save()}
  if(op==='ren'){const t=sk?c.s[sk]:c;return form('Новое название',inp('n','Название',t.n,'required maxlength="30"'),async d=>{t.n=d.n;await save()})}
  if(op==='rule')return form('Правила: '+esc(c.n),'<p class="muted">Кто может менять статусы (никто не отмечен = статусов нет)</p>'+EDITORS.map(k=>box(k,ruleOf({cat:ck}).who.includes(k),ROLES[k][0])).join('')+sel('max','Сколько статусов на карточке',{1:'1',2:'2',3:'3'},String(c.max||1)),async d=>{c.who=EDITORS.filter(k=>k in d);c.max=+d.max;await save()});
  if(op==='move'){const l=tree.filter(t=>t!==c&&!['recommendations','inbox'].includes(t.k));return choose('Перенести вместе с карточками в…',l.map(t=>[esc(t.n),t]),async to=>{const key=to.s[sk]?'c'+Date.now():sk;
@@ -71,7 +73,7 @@ function soundMenu(which=arch){const m=cfg.music||{},l=m[which]||[];
  $('snd').onsubmit=async e=>{e.preventDefault();const f=e.target,file=f.f.files[0];let u=f.u.value.trim();if(f.busy)return;if(file){if(file.size>20971520)return toast('Файл больше 20 МБ');f.busy=true;const path=`${me.id}/${Date.now()}.${file.name.split('.').pop().replace(/\W/g,'')}`;const{error}=await sb.storage.from('media').upload(path,file);if(error){f.busy=false;return toast(error.message)}u=sb.storage.from('media').getPublicUrl(path).data.publicUrl}
   if(!u)return toast('Дай ссылку или файл');put({...m,[which]:[...l,{n:f.elements.n.value||file?.name||'Трек '+(l.length+1),u}]})}}
 const act0=action;action=async(name,arg)=>{const x=items.find(i=>i.id===arg.split('.')[0]);
- if(name==='m')return edit()&&manage(arg);
+ if(name==='m'){if(!edit()||window.moving)return;window.moving=true;try{return await manage(arg)}finally{window.moving=false}}
  if(name==='sound')return ['god','hunterio'].includes(role())&&soundMenu();
  if(name==='my'){const b=myBtns().find(b=>b.id===arg.split('.')[1]);if(!b||!x)return;const go=async p=>{await q(sb.rpc('move_item',{i:x.id,c:p.c,s:p.s}));await load();route()};
   const l=places().filter(([,c,s])=>b.to.some(p=>p.c===c&&p.s===s));if(!l.length)return toast('Списков этой кнопки больше нет');if(l.length===1)return go({c:l[0][1],s:l[0][2]});return choose(esc(b.n),l.map(([t,c,s])=>[t,{c,s}]),p=>q(sb.rpc('move_item',{i:x.id,c:p.c,s:p.s})))}
