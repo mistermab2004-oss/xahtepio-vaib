@@ -79,3 +79,7 @@ body.holiday-newyear{--accent:#40c8a0;--accent2:#8ddfff;background:radial-gradie
 .plstrip{display:flex;align-items:center;gap:4px;padding:6px;background:#2a121a;cursor:pointer}.plmini{width:28%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}.plstrip span{margin-left:auto;font-size:11px;font-weight:900}
 .pllist{display:grid;gap:8px;max-height:55vh;overflow:auto;margin-bottom:12px}.pllist a{display:flex;gap:10px;align-items:center;padding:6px;border-radius:10px;background:#ffffff0d;text-decoration:none}.plthumb{width:128px;flex:0 0 128px;aspect-ratio:16/9;object-fit:cover;border-radius:8px}
 .plpick{position:sticky;top:0;background:#171d29;padding:6px 0;z-index:2}
+/* мини-плеер справа, уведомления поднимаются над ним */
+#ytbox{left:auto;right:12px;bottom:12px}
+body:has(#ytbox:not([hidden])) .toast{bottom:224px}
+body:has(#ytbox:not([hidden])) .layout{padding-bottom:220px}
