@@ -40,7 +40,7 @@ async function load(){await fetchAll();applyCats();all=items;items=all.filter(x=
 async function fetchAll(){if(!sb){const d=window.HV_ARCHIVE;items=[];for(const[cat,v]of Object.entries(d))for(const[s,l]of Object.entries(Array.isArray(v)?{'':v}:v))l.forEach((x,i)=>items.push({...x,id:cat+s+i,cat,sub:s,type:cat==='reactions'?'reaction':'game'}));return}
  const{data:{session}}=await sb.auth.getSession();
  me=session?(await q(sb.from('profiles').select().eq('id',session.user.id).maybeSingle())):null;
- items=await q(sb.from('items').select().order('created_at'));
+ items=[];for(let from=0,part;!part||part.length===1000;from+=1000){part=await q(sb.from('items').select().order('created_at').order('id').range(from,from+999));items.push(...part)}
  if(!session&&localStorage.getItem('hv-guest'))me={id:'guest',guest:true,name:'Лепс',role:'leps',avatar:'user/roles/leps.png'};
  cfg=Object.fromEntries((await q(sb.from('settings').select())).map(r=>[r.key,r.value]));
  favs=new Set(me?.guest?JSON.parse(localStorage.getItem('hv-gfav')||'[]'):me?(await q(sb.from('favorites').select('item_id'))).map(r=>r.item_id):[])}
@@ -84,7 +84,7 @@ const move=(id,cat,s='')=>{const x=items.find(i=>i.id===id);if(x.type==='reactio
  return q(sb.rpc('move_item',{i:id,c:cat,s}))};
 function choose(title,list,done){modal(`<h2>${title}</h2><div class="formgrid">${list.map((l,i)=>`<button class="btn" data-i="${i}">${l[0]}</button>`).join('')}</div>`);$('modal').querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{await done(...list[b.dataset.i].slice(1));closeModal();await load();route()})}
 const fields=(x={})=>inp('title','Название',x.title,'required')+inp('link','Ссылка (Steam, видео, торрент…)',x.link,'type="url"')+inp('yt','YouTube: видео или плейлист',x.yt,'type="url"')+inp('poster','Ссылка на постер (пусто = найду сам)',x.poster)+'<label class="label">или файл<input type="file" name="file" accept="image/*"></label>';
-async function read(d){const link=d.link||'';return{title:d.title,link,yt:d.yt||'',poster:await picture(d.file)||d.poster||(link||d.yt?await autoPoster(d.yt||link):'')}}
+async function read(d){const link=d.link||'';return{title:d.title,link,yt:d.yt||'',poster:await picture(d.file)||d.poster||(link||d.yt?await autoPoster(link||d.yt):'')}}
 async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='sub'){sub=arg;return route()}
  if(name==='arch'){arch=arg;localStorage.setItem('hv-arch',arg);$('archPanel').classList.remove('show');sub='';search='';await load();location.hash='#/passed';return route()}
@@ -103,10 +103,15 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='btns'){const t=sk?C0.s[sk]:C0,cur=t.b??C0.b;return form('Кнопки',Object.entries(BTN).map(([k,n])=>`<label class="row"><input type="checkbox" class="chk" name="${k}" ${cur.includes(k)?'checked':''}>${n}</label>`).join(''),async d=>{t.b=Object.keys(BTN).filter(k=>k in d);await save()})}
  if(name==='import'){const key=prompt('Ключ YouTube Data API v3',localStorage.getItem('yt-key')||'');if(!key)return;localStorage.setItem('yt-key',key);toast('Загружаю плейлисты…');
   const api=async p=>{const j=await(await fetch('https://www.googleapis.com/youtube/v3/'+p+'&key='+encodeURIComponent(key))).json();if(j.error){toast(j.error.message);throw j.error}return j};
-  const seen=new Set(items.flatMap(i=>[i.yt,i.link])),rows=[];
-  for(const h of ARCH[arch].yt){const c=(await api('channels?part=id&forHandle='+h)).items?.[0];if(!c){toast('Канал не найден: '+h);continue}let t='';
+  const seen=new Set(all.flatMap(i=>[i.yt,i.link])),rows=[];
+  const videos=async(list,every)=>{let t='';do{const j=await api(`playlistItems?part=snippet&maxResults=50&playlistId=${list}&pageToken=${t}`);t=j.nextPageToken||'';
+   for(const{snippet:v}of j.items){const u='https://www.youtube.com/watch?v='+v.resourceId.videoId;if(seen.has(u)||!v.thumbnails.high||!(every||/реакц|react/i.test(v.title)))continue;seen.add(u);
+    rows.push({title:v.title,yt:u,poster:v.thumbnails.high.url,arch,cat:'inbox',sub:'',type:'reaction',added_name:'YouTube'})}}while(t)};
+  for(const h of ARCH[arch].yt){const c=(await api('channels?part=contentDetails&forHandle='+h)).items?.[0];if(!c){toast('Канал не найден: '+h);continue}let t='';
    do{const j=await api(`playlists?part=snippet&maxResults=50&channelId=${c.id}&pageToken=${t}`);t=j.nextPageToken||'';
-    for(const p of j.items){const u='https://www.youtube.com/playlist?list='+p.id,re=/реакц/i.test(p.snippet.title);if(!seen.has(u))rows.push({title:p.snippet.title,yt:u,poster:p.snippet.thumbnails.high?.url||'',arch,cat:re?'reactions':'inbox',sub:re?'filmed':'',type:re?'reaction':'game',added_name:'YouTube'})}}while(t)}
+    for(const p of j.items){const u='https://www.youtube.com/playlist?list='+p.id;if(!/реакц|react/i.test(p.snippet.title)&&!seen.has(u))rows.push({title:p.snippet.title,yt:u,poster:p.snippet.thumbnails.high?.url||'',arch,cat:'inbox',sub:'',type:'game',added_name:'YouTube'});
+     else if(/реакц|react/i.test(p.snippet.title))await videos(p.id,true)}}while(t);
+   await videos(c.contentDetails.relatedPlaylists.uploads,false)}
   if(rows.length)await q(sb.from('items').insert(rows));toast('Добавлено: '+rows.length);await load();return route()}
  if(name.startsWith('move.'))await move(arg,name.slice(5));
  else if(name==='send')return choose('Куда отправить?',[['Долги (Точно)','debts','toch'],['Пройдено','passed'],['Не пройдено','unpassed'],['На вечерок','party']],(c,s)=>move(arg,c,s));
