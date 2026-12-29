@@ -106,3 +106,23 @@ $('audioBtn').parentElement.insertAdjacentHTML('beforebegin','<div id="ytslot"><
 $('ytslot').append($('ytbox'));
 $('ytbox').insertAdjacentHTML('beforeend','<button id="ytbig" title="Увеличить">⤢</button>');
 $('ytbig').onclick=()=>{const big=$('ytbox').classList.toggle('big');$('ytbig').textContent=big?'✕':'⤢';$('ytbig').title=big?'Свернуть':'Увеличить'};
+
+// Бог: «Сделать плейлист из ссылки», включается для категории или подкатегории
+const node_=(ck,sk)=>{const c=tree.find(c=>c.k===ck);return sk?c?.s[sk]:c};
+const plMode=x=>node_(x.cat,x.sub)?.pl??node_(x.cat)?.pl??'off';
+const PL={off:'выключено',both:'вместе с «Разобрать на видео»',replace:'вместо «Разобрать на видео»'};
+const cats1=PAGES.cats;PAGES.cats=()=>{const[t,h]=cats1();if(!isGod())return[t,h];
+ return[t,h.replace(/<button[^>]*data-a="btns:([^"]+)"[^>]*>[^<]*<\/button>/g,(m,id)=>m+btn('🎞 Плейлист из ссылки','plmode:'+id))]};
+async function videosOf(list,key){let t='',out=[];do{const j=await(await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${list}&pageToken=${t}&key=${encodeURIComponent(key)}`)).json();if(j.error)throw Error(j.error.message);t=j.nextPageToken||'';
+ out=out.concat(j.items.filter(v=>v.snippet.thumbnails.high).map(v=>({t:v.snippet.title,u:'https://www.youtube.com/watch?v='+v.snippet.resourceId.videoId})))}while(t);return uniq(out)}
+const act2=action;action=async(name,arg)=>{
+ if(name==='plmode'){if(!isGod())return;const[ck,sk]=arg.split('.'),n=node_(ck,sk);if(!n)return;
+  return form('Плейлист из ссылки',sel('pl','Кнопка в редактировании карточки (видит только Бог)',PL,n.pl||'off'),async d=>{n.pl=d.pl;await save()})}
+ if(name==='mkpl'){const x=items.find(i=>i.id===arg),list=x?.yt?.match(/[?&]list=([\w-]+)/)?.[1];if(!isGod()||!list)return;
+  const key=localStorage.getItem('yt-key')||prompt('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);toast('Собираю плейлист…');
+  let v;try{v=await videosOf(list,key)}catch(e){return toast(e.message)}if(!v.length)return toast('В плейлисте не нашлось видео');
+  await q(sb.from('items').update({list:v,poster:x.poster||thumb(v[0].u)}).eq('id',arg));closeModal();await load();toast('Плейлист готов: '+v.length+' видео');return route()}
+ await act2(name,arg);
+ if(name==='edit'){const x=items.find(i=>i.id===arg),f=$('modal').querySelector('form');if(!f||!x||!isGod()||x.list?.length||!/[?&]list=/.test(x.yt||''))return;const m=plMode(x);if(m==='off')return;
+  f.insertAdjacentHTML('afterbegin',btn('📚 Сделать плейлист из ссылки','mkpl:'+arg,'primary').replace('<button','<button type="button"'));
+  if(m==='replace')f.querySelector('[data-a^="split:"]')?.remove()}};
