@@ -115,6 +115,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='import'){if(window.importing)return toast('Загрузка уже идёт, подожди');window.importing=true;try{const key=prompt('Ключ YouTube Data API v3',localStorage.getItem('yt-key')||'');if(!key)return;localStorage.setItem('yt-key',key);toast('Загружаю плейлисты…');
   const api=async p=>{const j=await(await fetch('https://www.googleapis.com/youtube/v3/'+p+'&key='+encodeURIComponent(key))).json();if(j.error){toast(j.error.message);throw j.error}return j};
   const seen=new Set(all.flatMap(i=>[i.yt,i.link,...(i.list||[]).map(v=>v.u)])),rows=[];
+  (cfg['cats:split-'+arch]||[]).forEach(u=>seen.add(u));
   const videos=async(list,every)=>{let t='';do{const j=await api(`playlistItems?part=snippet&maxResults=50&playlistId=${list}&pageToken=${t}`);t=j.nextPageToken||'';
    for(const{snippet:v}of j.items){const u='https://www.youtube.com/watch?v='+v.resourceId.videoId;if(seen.has(u)||!v.thumbnails.high||!(every||/реакц|react/i.test(v.title)))continue;seen.add(u);
     rows.push({title:v.title,yt:u,poster:v.thumbnails.high.url,arch,cat:'inbox',sub:'',type:'reaction',added_name:'YouTube'})}}while(t)};
@@ -139,6 +140,17 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
   const l=[...(tv||[]).slice(0,6).map(v=>[v.show.name,v.show.image?.original]),...ru,...en].filter(v=>url(v[1]));
   modal(`<h2>Выбери постер</h2><div class="grid">${l.map((v,i)=>`<div data-p="${i}" style="cursor:pointer">${img(v[1],'poster')}<div>${esc(v[0])}</div></div>`).join('')||'<p>Ничего не нашлось</p>'}</div><p><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${e}+poster">Искать фан-постер в Google Картинках</a></p>`);
   $('modal').querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{await q(sb.from('items').update({poster:l[b.dataset.p][1]}).eq('id',arg));closeModal();await load();route()});return}
+ if(name==='split'){if(!edit()||!x||window.splitting)return;if(!confirm('Разобрать на отдельные видео? Карточка плейлиста удалится, видео попадут в «Разобрать».'))return;window.splitting=true;try{
+  let l=x.list||[];const pl=(x.yt||'').match(/[?&]list=([\w-]+)/)?.[1];
+  if(pl){const key=localStorage.getItem('yt-key')||prompt('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);toast('Разбираю…');let t='';
+   do{const j=await(await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${pl}&pageToken=${t}&key=${encodeURIComponent(key)}`)).json();if(j.error)return toast(j.error.message);t=j.nextPageToken||'';
+    l=l.concat(j.items.filter(v=>v.snippet.thumbnails.high).map(v=>({t:v.snippet.title,u:'https://www.youtube.com/watch?v='+v.snippet.resourceId.videoId})))}while(t)}
+  const have=new Set(all.filter(i=>i.id!==arg).flatMap(i=>[i.yt,i.link,...(i.list||[]).map(v=>v.u)]));
+  const rows=uniq(l).filter(v=>!have.has(v.u)).map(v=>{const m=v.u.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/);return{title:v.t,yt:v.u,poster:m?`https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg`:'',arch,cat:'inbox',sub:'',type:x.type,added_name:me.name}});
+  if(!l.length)return toast('В плейлисте не нашлось видео');
+  if(rows.length)await q(sb.from('items').insert(rows));
+  if(pl)await q(sb.from('settings').upsert({key:'cats:split-'+arch,value:[...new Set([...(cfg['cats:split-'+arch]||[]),x.yt])]}));
+  await q(sb.from('items').delete().eq('id',arg));closeModal();await load();toast('Добавлено в «Разобрать»: '+rows.length);return route()}finally{window.splitting=false}}
  if(name.startsWith('move.'))await move(arg,name.slice(5));
  else if(name==='send')return choose('Куда отправить?',[['Долги (Точно)','debts','toch'],['Пройдено','passed'],['Не пройдено','unpassed'],['На вечерок','party']],(c,s)=>move(arg,c,s));
  else if(name==='rehab'){if(x.type==='reaction')await move(arg,'reactions','toFilm');else return choose('Реабилитация',[['Долг','debts'],['Не пройдено','unpassed']],c=>move(arg,c))}
@@ -148,7 +160,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  else if(name==='status')return act()&&form('Статус',sel('p','Выбери',Object.fromEntries(STAT.map((s,i)=>[i,s[0]])))+inp('t','или свой текст','','maxlength="50"'),d=>q(sb.rpc('set_status',{i:arg,t:d.t||STAT[d.p][0],col:STAT[d.p][1]})).then(load));
  else if(name==='add')return form('Добавить',fields(),async d=>{await q(sb.from('items').insert({...await read(d),arch,cat:arg,sub:SUBS[arg]?sub:'',type:arg==='reactions'?'reaction':'game',added_name:me.name}));await load()});
  else if(name==='recommend')return form('Рекомендация',sel('type','Что это?',{game:'Игра',reaction:'Реакция'})+fields(),async d=>{await q(sb.from('items').insert({...await read(d),type:d.type,arch,cat:'recommendations',pending:true,added_name:me.name}));sub=d.type;search='';await load();toast('Добавлено!')});
- else if(name==='edit'){form('Изменить',fields(x)+btn('🔎 Постер сериала или веб-проекта','poster:'+arg).replace('<button','<button type="button"')+(x.type==='game'?btn('✨ Найти в Steam','find:'+arg).replace('<button','<button type="button"'):'')+btn('Удалить','del:'+arg,'danger').replace('<button','<button type="button"'),async d=>{await q(sb.from('items').update(await read(d)).eq('id',arg));await load()});return}
+ else if(name==='edit'){form('Изменить',fields(x)+(x.list?.length||/[?&]list=/.test(x.yt||'')?btn('✂️ Разобрать плейлист на видео','split:'+arg).replace('<button','<button type="button"'):'')+btn('🔎 Постер сериала или веб-проекта','poster:'+arg).replace('<button','<button type="button"')+(x.type==='game'?btn('✨ Найти в Steam','find:'+arg).replace('<button','<button type="button"'):'')+btn('Удалить','del:'+arg,'danger').replace('<button','<button type="button"'),async d=>{await q(sb.from('items').update(await read(d)).eq('id',arg));await load()});return}
  else if(name==='me')return form('Мой профиль',inp('name','Имя',me.name,'required maxlength="30"')+sel('avatar','Стандартная аватарка',Object.fromEntries([['','оставить'],...C.avatars.map(a=>[a,a.split('/').pop()])]))+'<label class="label">или своя<input type="file" name="file" accept="image/*"></label>'+sel('mood','Свет статуса',Object.fromEntries(Object.entries(MOODS).map(([k,v])=>[k,v[0]])),me.mood)+inp('status','Текст статуса',me.status,'maxlength="60"'),async d=>{await q(sb.from('profiles').update({name:d.name,mood:d.mood,status:d.status,avatar:await picture(d.file)||d.avatar||me.avatar}).eq('id',me.id));await load()});
  else if(name==='mine')return form('В мой список',sel('type','Тип',{game:'Игра',reaction:'Видео'})+fields(),async d=>q(sb.from('personal').insert({...await read(d),type:d.type})));
  else if(name==='unmine')await q(sb.from('personal').delete().eq('id',arg));
