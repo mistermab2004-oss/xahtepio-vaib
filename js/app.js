@@ -36,6 +36,10 @@ async function picture(file,size=300){if(!file?.size)return '';if(file.type==='i
 async function autoPoster(link){let m;if(m=link.match(/store\.steampowered\.com\/app\/(\d+)/))return `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${m[1]}/library_600x900.jpg`;
  if(m=link.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/))return `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg`;
  try{const j=await(await fetch('https://api.microlink.io/?url='+encodeURIComponent(link))).json();return j.data?.image?.url||''}catch{return ''}}
+const norm=t=>String(t).toLowerCase().replace(/\(.*?\)|\[.*?\]|прохождение|#\d+|[^a-zа-я0-9]/g,'');
+const clean=t=>String(t).replace(/\(.*?\)|\[.*?\]|прохождение|#\d+|\|.*/gi,'').trim();
+async function steam(title){const{data,error}=await sb.functions.invoke('steam',{body:{term:clean(title)}});if(error)throw error;return data.map(g=>({name:g.name,link:`https://store.steampowered.com/app/${g.id}/`,poster:`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${g.id}/library_600x900.jpg`}))}
+const exact=async t=>(await steam(t)).find(g=>norm(g.name)===norm(t));
 async function load(){await fetchAll();applyCats();all=items;items=all.filter(x=>(x.arch||'hunter')===arch)}
 async function fetchAll(){if(!sb){const d=window.HV_ARCHIVE;items=[];for(const[cat,v]of Object.entries(d))for(const[s,l]of Object.entries(Array.isArray(v)?{'':v}:v))l.forEach((x,i)=>items.push({...x,id:cat+s+i,cat,sub:s,type:cat==='reactions'?'reaction':'game'}));return}
  const{data:{session}}=await sb.auth.getSession();
@@ -84,7 +88,7 @@ const move=(id,cat,s='')=>{const x=items.find(i=>i.id===id);if(x.type==='reactio
  return q(sb.rpc('move_item',{i:id,c:cat,s}))};
 function choose(title,list,done){modal(`<h2>${title}</h2><div class="formgrid">${list.map((l,i)=>`<button class="btn" data-i="${i}">${l[0]}</button>`).join('')}</div>`);$('modal').querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{await done(...list[b.dataset.i].slice(1));closeModal();await load();route()})}
 const fields=(x={})=>inp('title','Название',x.title,'required')+inp('link','Ссылка (Steam, видео, торрент…)',x.link,'type="url"')+inp('yt','YouTube: видео или плейлист',x.yt,'type="url"')+inp('poster','Ссылка на постер (пусто = найду сам)',x.poster)+'<label class="label">или файл<input type="file" name="file" accept="image/*"></label>';
-async function read(d){const link=d.link||'';return{title:d.title,link,yt:d.yt||'',poster:await picture(d.file)||d.poster||(link||d.yt?await autoPoster(link||d.yt):'')}}
+async function read(d){let link=d.link||'';if(!link&&!d.yt&&d.type!=='reaction'){const g=await exact(d.title).catch(()=>null);if(g)link=g.link}return{title:d.title,link,yt:d.yt||'',poster:await picture(d.file)||d.poster||(link||d.yt?await autoPoster(link||d.yt):'')}}
 async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='sub'){sub=arg;return route()}
  if(name==='arch'){arch=arg;localStorage.setItem('hv-arch',arg);$('archPanel').classList.remove('show');sub='';search='';await load();location.hash='#/passed';return route()}
@@ -113,6 +117,10 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
      else if(/реакц|react/i.test(p.snippet.title))await videos(p.id,true)}}while(t);
    await videos(c.contentDetails.relatedPlaylists.uploads,false)}
   if(rows.length)await q(sb.from('items').insert(rows));toast('Добавлено: '+rows.length);await load();return route()}
+ if(name==='autofill'){if(!edit())return;const l=items.filter(i=>i.type==='game'&&(!i.link||i.link==='#'||!i.poster));if(!confirm('Искать в Steam для карточек: '+l.length+'?'))return;toast('Ищу, подожди…');let n=0;
+  for(const i of l){let g;try{g=await exact(i.title)}catch(e){toast('Функция steam не отвечает');break}if(!g)continue;await q(sb.from('items').update({link:i.link&&i.link!=='#'?i.link:g.link,poster:i.poster||g.poster}).eq('id',i.id));n++}
+  toast('Заполнено: '+n+' из '+l.length);await load();return route()}
+ if(name==='find'){const l=await steam(x.title).catch(()=>null);if(!l?.length)return toast('В Steam не найдено');return choose('Какая игра?',l.map(g=>[esc(g.name),g]),g=>q(sb.from('items').update({link:g.link,poster:g.poster}).eq('id',arg)))}
  if(name.startsWith('move.'))await move(arg,name.slice(5));
  else if(name==='send')return choose('Куда отправить?',[['Долги (Точно)','debts','toch'],['Пройдено','passed'],['Не пройдено','unpassed'],['На вечерок','party']],(c,s)=>move(arg,c,s));
  else if(name==='rehab'){if(x.type==='reaction')await move(arg,'reactions','toFilm');else return choose('Реабилитация',[['Долг','debts'],['Не пройдено','unpassed']],c=>move(arg,c))}
@@ -122,7 +130,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  else if(name==='status')return act()&&form('Статус',sel('p','Выбери',Object.fromEntries(STAT.map((s,i)=>[i,s[0]])))+inp('t','или свой текст','','maxlength="50"'),d=>q(sb.rpc('set_status',{i:arg,t:d.t||STAT[d.p][0],col:STAT[d.p][1]})).then(load));
  else if(name==='add')return form('Добавить',fields(),async d=>{await q(sb.from('items').insert({...await read(d),arch,cat:arg,sub:SUBS[arg]?sub:'',type:arg==='reactions'?'reaction':'game',added_name:me.name}));await load()});
  else if(name==='recommend')return form('Рекомендация',sel('type','Что это?',{game:'Игра',reaction:'Реакция'})+fields(),async d=>{await q(sb.from('items').insert({...await read(d),type:d.type,arch,cat:'recommendations',pending:true,added_name:me.name}));sub=d.type;search='';await load();toast('Добавлено!')});
- else if(name==='edit'){form('Изменить',fields(x)+btn('Удалить','del:'+arg,'danger').replace('<button','<button type="button"'),async d=>{await q(sb.from('items').update(await read(d)).eq('id',arg));await load()});return}
+ else if(name==='edit'){form('Изменить',fields(x)+(x.type==='game'?btn('✨ Найти в Steam','find:'+arg).replace('<button','<button type="button"'):'')+btn('Удалить','del:'+arg,'danger').replace('<button','<button type="button"'),async d=>{await q(sb.from('items').update(await read(d)).eq('id',arg));await load()});return}
  else if(name==='me')return form('Мой профиль',inp('name','Имя',me.name,'required maxlength="30"')+sel('avatar','Стандартная аватарка',Object.fromEntries([['','оставить'],...C.avatars.map(a=>[a,a.split('/').pop()])]))+'<label class="label">или своя<input type="file" name="file" accept="image/*"></label>'+sel('mood','Свет статуса',Object.fromEntries(Object.entries(MOODS).map(([k,v])=>[k,v[0]])),me.mood)+inp('status','Текст статуса',me.status,'maxlength="60"'),async d=>{await q(sb.from('profiles').update({name:d.name,mood:d.mood,status:d.status,avatar:await picture(d.file)||d.avatar||me.avatar}).eq('id',me.id));await load()});
  else if(name==='mine')return form('В мой список',sel('type','Тип',{game:'Игра',reaction:'Видео'})+fields(),async d=>q(sb.from('personal').insert({...await read(d),type:d.type})));
  else if(name==='unmine')await q(sb.from('personal').delete().eq('id',arg));
@@ -141,7 +149,7 @@ function theme(){const d=new Date(),md=(d.getMonth()+1)*100+d.getDate(),auto=md>
 async function route(){let p=location.hash.slice(2)||'passed';const inbox=edit()&&items.some(x=>x.cat==='inbox');if(p==='inbox'&&!inbox)p='passed';const cat=CATS.some(c=>c[0]===p);
  $('nav').innerHTML=CATS.filter(c=>c[0]!=='inbox'||inbox).map(([k,n])=>`<a class="tab ${k===p?'active':''}" href="#/${k}">${n}<span class="count">${items.filter(x=>x.cat===k).length}</span></a>`).join('');
  $('profileBtn').innerHTML=me?ava(me)+esc(me.name)+' ⌄':'Войти ⌄';
- $('profileMenu').innerHTML=(me?.guest?[['profile','👁️ Гость'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['register','Регистрация'],['login','Войти'],['settings','⚙ Настройки']]:me?[['profile','👤 Мой профиль'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['users','👥 Пользователи'],['friends','🤝 Друзья'],['history','📊 Изменения'],['settings','⚙ Настройки'],...(edit()?[['cats','🗂️ Категории']]:[]),...(role()==='god'?[['admin','👑 Управление']]:[])]:[['login','Войти'],['register','Регистрация'],['settings','⚙ Настройки']]).map(([k,n])=>`<a href="#/${k}">${n}</a>`).join('')+(['god','hunterio'].includes(role())?'<a href="schedule.html" target="_blank">🗓️ Расписание</a>'+btn('⬇ Из YouTube','import'):'')+btn('🎲 Во что поиграть?','random')+(me?btn('↪ Выйти','logout'):btn('👁️ Войти как гость','guest'));
+ $('profileMenu').innerHTML=(me?.guest?[['profile','👁️ Гость'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['register','Регистрация'],['login','Войти'],['settings','⚙ Настройки']]:me?[['profile','👤 Мой профиль'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['users','👥 Пользователи'],['friends','🤝 Друзья'],['history','📊 Изменения'],['settings','⚙ Настройки'],...(edit()?[['cats','🗂️ Категории']]:[]),...(role()==='god'?[['admin','👑 Управление']]:[])]:[['login','Войти'],['register','Регистрация'],['settings','⚙ Настройки']]).map(([k,n])=>`<a href="#/${k}">${n}</a>`).join('')+(['god','hunterio'].includes(role())?'<a href="schedule.html" target="_blank">🗓️ Расписание</a>'+btn('⬇ Из YouTube','import'):'')+(edit()?btn('✨ Найти постеры','autofill'):'')+btn('🎲 Во что поиграть?','random')+(me?btn('↪ Выйти','logout'):btn('👁️ Войти как гость','guest'));
  const A=ARCH[arch];document.title=A.name;$('logo').src=`user/system/${A.logo}.png`;$('logo').alt=A.name;document.querySelector('link[rel=icon]').href=`user/system/${A.icon}.png`;
  $('archPanel').innerHTML=Object.entries(ARCH).map(([k,v])=>`<button class="btn ${k===arch?'primary':''}" data-a="arch:${k}">${v.name}</button>`).join('');
  let title,html;if(role()==='demon'){[title,html]=['⛔ Бан','<div class="empty">Этот аккаунт заблокирован.</div>'+btn('Выйти','logout')]}
