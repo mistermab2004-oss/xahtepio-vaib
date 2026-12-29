@@ -11,6 +11,7 @@ const BTN={passed:'Пройдено',abandoned:'Заброшено',send:'Отп
 const DB={unpassed:['passed','abandoned'],debts:['send','abandoned'],unlikely:['debt'],reactions:['watched','abandoned'],abandoned:['rehab']};
 function applyCats(){const h=arch==='hunter';tree=cfg['cats:'+arch]||[...DEF,['inbox','📥 Разобрать']].map(([k,n])=>{const s={};if(k!=='recommendations'&&(h||k==='reactions'))for(const[a,t]of Object.entries(DSUB[k]||{}))if(h||a!=='toPodd')s[a]={n:t,...(a==='filmed'?{b:[]}:a==='abandoned'?{b:['rehab']}:{})};return{k,n,b:DB[k]||[],s}});
  if(!tree.some(c=>c.k==='shorts'))tree.push({k:'shorts',n:'📱 Шортсы',b:[],s:{}});
+ {const i=tree.findIndex(c=>c.k==='shorts'),[sh]=tree.splice(i,1),f=tree.findIndex(c=>c.k==='fnf');tree.splice(f<0?i:f,0,sh)}
  tree.forEach(c=>c.n=c.n.replace(/[<>]/g,''));CATS=tree.map(c=>[c.k,c.n]);SUBS={};tree.forEach(c=>{if(Object.keys(c.s).length)SUBS[c.k]=Object.fromEntries(Object.entries(c.s).map(([k,v])=>[k,v.n]))});SUBS.recommendations=DSUB.recommendations}
 const auto=t=>/заброш|отмен/i.test(t)?'#ff5c6c':/готов|прочит|пройд/i.test(t)?'#4ade80':/сери|сезон/i.test(t)?'#38d9ff':/песн/i.test(t)?'#c9a0ff':/видео/i.test(t)?'#ff9f43':'#ffe066';
 const STAT=[['Жду','#ffd166'],['В процессе','#4cc9f0'],['Огонь','#ff6b35'],['Готово','#36c98f'],['Пауза','#b388ff'],['Отмена','#ff4d5e']];
