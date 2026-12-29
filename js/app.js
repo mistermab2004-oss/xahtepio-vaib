@@ -97,7 +97,11 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='random'){const l=items.filter(x=>['party','debts','unpassed'].includes(x.cat)),x=l[Math.floor(Math.random()*l.length)];return modal(x?`<h2>🎲 Сегодня выпало</h2><div class="grid">${card(x)}</div>`:'<h2>Пока не из чего выбирать</h2>')}
  if(name==='fav'&&me?.guest){favs.has(arg)?favs.delete(arg):favs.add(arg);localStorage.setItem('hv-gfav',JSON.stringify([...favs]));return route()}
  if(name==='logout'&&me?.guest){localStorage.removeItem('hv-guest');await load();location.hash='#/passed';return route()}
- if(name==='list')return modal(`<h2>📚 ${esc(x.title)}</h2><ol class="plist">${(x.list||[]).map(v=>`<li><a href="${url(v.u)}" target="_blank" rel="noopener">${esc(v.t)}</a></li>`).join('')}</ol>`)
+ if(name==='list')return modal(`<h2>📚 ${esc(x.title)}</h2><ol class="plist">${(x.list||[]).map(v=>`<li><a href="${url(v.u)}" target="_blank" rel="noopener">${esc(v.t)}</a></li>`).join('')}</ol>${edit()?btn('＋ Добавить видео','addvid:'+arg,'primary'):''}`)
+ if(name==='addvid'){if(!edit()||!x)return;const l=items.filter(i=>i.id!==arg&&(i.cat===x.cat||i.cat==='inbox')&&!i.list?.length&&url(i.yt||i.link));
+  return form('Добавить в плейлист',inp('t','Название видео')+inp('u','Ссылка на видео','','type="url"')+(l.length?'<p class="muted">или отметь готовые карточки (они переедут в плейлист)</p>':'')+l.map(i=>`<label class="row"><input type="checkbox" class="chk" name="${i.id}">${esc(i.title)}</label>`).join(''),async d=>{const p=l.filter(i=>i.id in d),add=p.map(i=>({t:i.title,u:i.yt||i.link}));
+   if(d.u)add.unshift({t:d.t||'Видео '+((x.list?.length||0)+1),u:d.u});if(!add.length)return toast('Нечего добавлять');
+   await q(sb.from('items').update({list:[...(x.list||[]),...add]}).eq('id',arg));if(p.length)await q(sb.from('items').delete().in('id',p.map(i=>i.id)));await load();toast('Добавлено видео: '+add.length)})}
  if(name==='theme'){localStorage.setItem('hv-theme',arg);return theme()}
  if(!sb)return toast('Сначала подключи базу: js/config.js');
  if(!me)return location.hash='#/login';
