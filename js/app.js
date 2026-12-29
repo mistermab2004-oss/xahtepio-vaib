@@ -107,7 +107,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='newsub')return form('Новая подкатегория',inp('n','Название','','required'),async d=>{C0.s[id]={n:d.n};await save()});
  if(name==='delcat'){if(!confirm('Убрать? Карточки останутся в базе.'))return;if(sk)delete C0.s[sk];else tree=tree.filter(c=>c!==C0);await save();return route()}
  if(name==='btns'){const t=sk?C0.s[sk]:C0,cur=t.b??C0.b;return form('Кнопки',Object.entries(BTN).map(([k,n])=>`<label class="row"><input type="checkbox" class="chk" name="${k}" ${cur.includes(k)?'checked':''}>${n}</label>`).join(''),async d=>{t.b=Object.keys(BTN).filter(k=>k in d);await save()})}
- if(name==='import'){const key=prompt('Ключ YouTube Data API v3',localStorage.getItem('yt-key')||'');if(!key)return;localStorage.setItem('yt-key',key);toast('Загружаю плейлисты…');
+ if(name==='import'){if(window.importing)return toast('Загрузка уже идёт, подожди');window.importing=true;try{const key=prompt('Ключ YouTube Data API v3',localStorage.getItem('yt-key')||'');if(!key)return;localStorage.setItem('yt-key',key);toast('Загружаю плейлисты…');
   const api=async p=>{const j=await(await fetch('https://www.googleapis.com/youtube/v3/'+p+'&key='+encodeURIComponent(key))).json();if(j.error){toast(j.error.message);throw j.error}return j};
   const seen=new Set(all.flatMap(i=>[i.yt,i.link,...(i.list||[]).map(v=>v.u)])),rows=[];
   const videos=async(list,every)=>{let t='';do{const j=await api(`playlistItems?part=snippet&maxResults=50&playlistId=${list}&pageToken=${t}`);t=j.nextPageToken||'';
@@ -118,7 +118,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
     for(const p of j.items){const u='https://www.youtube.com/playlist?list='+p.id;if(!/реакц|react/i.test(p.snippet.title)&&!seen.has(u))rows.push({title:p.snippet.title,yt:u,poster:p.snippet.thumbnails.high?.url||'',arch,cat:'inbox',sub:'',type:'game',added_name:'YouTube'});
      else if(/реакц|react/i.test(p.snippet.title))await videos(p.id,true)}}while(t);
    await videos(c.contentDetails.relatedPlaylists.uploads,false)}
-  if(rows.length)await q(sb.from('items').insert(rows));toast('Добавлено: '+rows.length);await load();return route()}
+  if(rows.length)await q(sb.from('items').insert(rows));toast('Добавлено: '+rows.length);await load();return route()}finally{window.importing=false}}
  if(name==='autofill'){if(!edit())return;const l=items.filter(i=>i.type==='game'&&(!i.link||i.link==='#'||!i.poster));if(!confirm('Искать в Steam для карточек: '+l.length+'?'))return;toast('Ищу, подожди…');let n=0;
   for(const i of l){let g;try{g=await exact(i.title)}catch(e){toast('Функция steam не отвечает');break}if(!g)continue;await q(sb.from('items').update({link:i.link&&i.link!=='#'?i.link:g.link,poster:i.poster||g.poster}).eq('id',i.id));n++}
   toast('Заполнено: '+n+' из '+l.length);await load();return route()}
