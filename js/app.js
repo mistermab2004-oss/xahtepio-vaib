@@ -51,18 +51,19 @@ async function fetchAll(){if(!sb){const d=window.HV_ARCHIVE;items=[];for(const[c
 function card(x){const a=(t,n,c)=>btn(t,n+':'+x.id,c);let b='';
  if(x.pending){if(edit())b=a('Согласиться','approve','good')+a('Отказать','del','danger')}
  else if(act()){const c=tree.find(c=>c.k===x.cat),m={passed:['move.passed','good'],abandoned:['move.abandoned','danger'],send:['send',''],debt:['move.debts',''],watched:['move.filmed','good'],rehab:['rehab','good']};b=(c?.s[x.sub]?.b??c?.b??[]).map(k=>a(BTN[k],...m[k])).join('')}
+ if(x.list?.length)b+=a('📚 Плейлист ('+x.list.length+')','list','yt');
  if(!x.pending&&url(x.yt))b+=`<a class="btn yt" href="${url(x.yt)}" target="_blank" rel="noopener">📺 Смотреть</a>`;
  if(edit()&&!x.pending)b+=(x.cat==='inbox'?a('⇄','shift'):'')+a('✎','edit');
  const status=['fnf','mods','comics','reactions'].includes(x.cat)&&(x.status||act())?`<button class="posterbadge" data-a="status:${x.id}">${glow(x.status||'Статус ✎',x.color)}</button>`:'';
  const pic=img(x.poster,'poster'),link=url(x.link);
- return `<article class="card"><div class="posterwrap">${link?`<a href="${link}" target="_blank" rel="noopener">${pic}</a>`:pic}<button class="heart ${favs.has(x.id)?'on':''}" data-a="fav:${x.id}">${favs.has(x.id)?'♥':'♡'}</button>${status}</div><div class="cardbody"><div class="cardtitle">${esc(x.title)}</div><div class="cardmeta">${x.type==='reaction'?'Реакция':'Игра'} · ${esc(x.added_name||'Архив')}</div></div><div class="cardactions">${b}</div></article>`}
+ return `<article class="card"><div class="posterwrap">${link?`<a href="${link}" target="_blank" rel="noopener">${pic}</a>`:pic}<button class="heart ${favs.has(x.id)?'on':''}" data-a="fav:${x.id}">${favs.has(x.id)?'♥':'♡'}</button>${status}${x.list?.length?'<span class="plbadge">📚 ПЛЕЙЛИСТ</span>':''}</div><div class="cardbody"><div class="cardtitle">${esc(x.title)}</div><div class="cardmeta">${x.type==='reaction'?'Реакция':'Игра'} · ${esc(x.added_name||'Архив')}</div></div><div class="cardactions">${b}</div></article>`}
 const grid=l=>l.length?`<div class="grid">${l.map(card).join('')}</div>`:'<div class="empty">Упс тут Пусто</div>';
 const need=()=>me&&!me.guest?'':'<div class="panel">Сначала <a href="#/login">войди</a> или <a href="#/register">зарегистрируйся</a>.</div>';
 const PAGES={
  lib(cat){const s=SUBS[cat];if(s&&!(sub in s))sub=Object.keys(s)[0];
   const list=items.filter(x=>x.cat===cat&&(!s||(cat==='recommendations'?x.type===sub:(x.sub in s?x.sub:Object.keys(s)[0])===sub))&&x.title.toLowerCase().includes(search.toLowerCase()));
   const count=t=>items.filter(x=>x.cat==='reactions'&&x.sub===t).length;
-  return [CATS.find(c=>c[0]===cat)[1],`<div class="toolbar"><input id="search" placeholder="Поиск..." value="${esc(search)}">${edit()&&cat!=='recommendations'?btn('＋ Добавить','add:'+cat,'primary'):''}</div>${s?`<div class="tabsrow">${Object.entries(s).map(([k,n])=>`<button class="subtab ${k===sub?'active':''}" data-a="sub:${k}">${n}</button>`).join('')}</div>`:''}${cat==='reactions'?`<p class="muted">Надо снять: ${count('toFilm')} · Отснято: ${count('filmed')}</p>`:''}${cat==='recommendations'?(rec()?'<div class="recommend-empty" data-a="recommend"><div><div class="plus">＋</div><b>Добавить рекомендацию</b></div></div><br>':''):''}<div id="list">${grid(list)}</div>`]},
+  return [CATS.find(c=>c[0]===cat)[1],`<div class="toolbar"><input id="search" placeholder="Поиск..." value="${esc(search)}">${edit()&&cat!=='recommendations'?btn('＋ Добавить','add:'+cat,'primary'):''}${edit()&&cat!=='recommendations'?btn('📚 Собрать плейлист','merge:'+cat):''}${edit()&&cat==='inbox'?btn('🗑️ Очистить «Разобрать»','wipe','danger'):''}</div>${s?`<div class="tabsrow">${Object.entries(s).map(([k,n])=>`<button class="subtab ${k===sub?'active':''}" data-a="sub:${k}">${n}</button>`).join('')}</div>`:''}${cat==='reactions'?`<p class="muted">Надо снять: ${count('toFilm')} · Отснято: ${count('filmed')}</p>`:''}${cat==='recommendations'?(rec()?'<div class="recommend-empty" data-a="recommend"><div><div class="plus">＋</div><b>Добавить рекомендацию</b></div></div><br>':''):''}<div id="list">${grid(list)}</div>`]},
  login:()=>auth(false),register:()=>auth(true),
  profile:async()=>{if(me?.guest)return['Гость',`<div class="panel">${ava(me)}<h2>Лепс</h2>${badge('leps')}<p>Гость может смотреть архивы, переходить на YouTube и Steam, ставить сердечки (хранятся в этом браузере) и крутить рулетку. Чтобы рекомендовать и дружить, зарегистрируйся.</p></div>`];if(!me)return['Профиль',need()];const p=await q(sb.from('personal').select());const m=MOODS[me.mood]||MOODS.online;
   return['Профиль',`<div class="panel">${ava(me)}<h2>${esc(me.name)}</h2>${badge(me.role)} ${glow(me.status||m[0],m[1])}<div class="actions">${btn('Изменить','me')}</div></div><h3>Мои списки (видишь только ты)</h3>${btn('＋ Игра или видео','mine')}<div class="grid">${p.map(x=>`<article class="card"><a href="${url(x.link)||'#/profile'}" target="_blank" rel="noopener">${img(x.poster,'poster')}</a><div class="cardbody">${esc(x.title)}</div><div class="cardactions">${btn('Удалить','unmine:'+x.id,'danger')}</div></article>`).join('')}</div>`]},
@@ -96,6 +97,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='random'){const l=items.filter(x=>['party','debts','unpassed'].includes(x.cat)),x=l[Math.floor(Math.random()*l.length)];return modal(x?`<h2>🎲 Сегодня выпало</h2><div class="grid">${card(x)}</div>`:'<h2>Пока не из чего выбирать</h2>')}
  if(name==='fav'&&me?.guest){favs.has(arg)?favs.delete(arg):favs.add(arg);localStorage.setItem('hv-gfav',JSON.stringify([...favs]));return route()}
  if(name==='logout'&&me?.guest){localStorage.removeItem('hv-guest');await load();location.hash='#/passed';return route()}
+ if(name==='list')return modal(`<h2>📚 ${esc(x.title)}</h2><ol class="plist">${(x.list||[]).map(v=>`<li><a href="${url(v.u)}" target="_blank" rel="noopener">${esc(v.t)}</a></li>`).join('')}</ol>`)
  if(name==='theme'){localStorage.setItem('hv-theme',arg);return theme()}
  if(!sb)return toast('Сначала подключи базу: js/config.js');
  if(!me)return location.hash='#/login';
@@ -107,7 +109,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='btns'){const t=sk?C0.s[sk]:C0,cur=t.b??C0.b;return form('Кнопки',Object.entries(BTN).map(([k,n])=>`<label class="row"><input type="checkbox" class="chk" name="${k}" ${cur.includes(k)?'checked':''}>${n}</label>`).join(''),async d=>{t.b=Object.keys(BTN).filter(k=>k in d);await save()})}
  if(name==='import'){const key=prompt('Ключ YouTube Data API v3',localStorage.getItem('yt-key')||'');if(!key)return;localStorage.setItem('yt-key',key);toast('Загружаю плейлисты…');
   const api=async p=>{const j=await(await fetch('https://www.googleapis.com/youtube/v3/'+p+'&key='+encodeURIComponent(key))).json();if(j.error){toast(j.error.message);throw j.error}return j};
-  const seen=new Set(all.flatMap(i=>[i.yt,i.link])),rows=[];
+  const seen=new Set(all.flatMap(i=>[i.yt,i.link,...(i.list||[]).map(v=>v.u)])),rows=[];
   const videos=async(list,every)=>{let t='';do{const j=await api(`playlistItems?part=snippet&maxResults=50&playlistId=${list}&pageToken=${t}`);t=j.nextPageToken||'';
    for(const{snippet:v}of j.items){const u='https://www.youtube.com/watch?v='+v.resourceId.videoId;if(seen.has(u)||!v.thumbnails.high||!(every||/реакц|react/i.test(v.title)))continue;seen.add(u);
     rows.push({title:v.title,yt:u,poster:v.thumbnails.high.url,arch,cat:'inbox',sub:'',type:'reaction',added_name:'YouTube'})}}while(t)};
@@ -121,6 +123,11 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
   for(const i of l){let g;try{g=await exact(i.title)}catch(e){toast('Функция steam не отвечает');break}if(!g)continue;await q(sb.from('items').update({link:i.link&&i.link!=='#'?i.link:g.link,poster:i.poster||g.poster}).eq('id',i.id));n++}
   toast('Заполнено: '+n+' из '+l.length);await load();return route()}
  if(name==='find'){const l=await steam(x.title).catch(()=>null);if(!l?.length)return toast('В Steam не найдено');return choose('Какая игра?',l.map(g=>[esc(g.name),g]),g=>q(sb.from('items').update({link:g.link,poster:g.poster}).eq('id',arg)))}
+ if(name==='wipe'){if(!edit()||!confirm('Удалить ВСЕ карточки из «Разобрать» в этом архиве? Вернуть будет нельзя.'))return;await q(sb.from('items').delete().eq('cat','inbox').eq('arch',arch))}
+ if(name==='merge'){if(!edit())return;const l=items.filter(i=>i.cat===arg&&(!SUBS[arg]||(i.sub in SUBS[arg]?i.sub:Object.keys(SUBS[arg])[0])===sub)&&(i.list?.length||url(i.yt)||url(i.link)));
+  return form('Собрать плейлист',inp('n','Название плейлиста','','required')+l.map(i=>`<label class="row"><input type="checkbox" class="chk" name="${i.id}">${esc(i.title)}</label>`).join(''),async d=>{const p=l.filter(i=>i.id in d);if(p.length<2)return toast('Отметь хотя бы две карточки');
+   await q(sb.from('items').insert({title:d.n,arch,cat:arg,sub:p[0].sub||'',type:p[0].type,poster:p[0].poster,added_name:me.name,list:p.flatMap(i=>i.list?.length?i.list:[{t:i.title,u:i.yt||i.link}])}));
+   await q(sb.from('items').delete().in('id',p.map(i=>i.id)));await load()})}
  if(name.startsWith('move.'))await move(arg,name.slice(5));
  else if(name==='send')return choose('Куда отправить?',[['Долги (Точно)','debts','toch'],['Пройдено','passed'],['Не пройдено','unpassed'],['На вечерок','party']],(c,s)=>move(arg,c,s));
  else if(name==='rehab'){if(x.type==='reaction')await move(arg,'reactions','toFilm');else return choose('Реабилитация',[['Долг','debts'],['Не пройдено','unpassed']],c=>move(arg,c))}
