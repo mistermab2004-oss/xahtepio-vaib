@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Расписание видео — левая колонка</title>
+<style>
+:root{--red:#e9474e;--red-soft:#ff7378;--panel:rgba(7,7,9,.92);--line:rgba(255,255,255,.13)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-height:100%;background:transparent;color:#f7f3f2;font-family:Arial,Helvetica,sans-serif}
+body{overflow:hidden}
+#sidebar{position:absolute;right:0;top:0;width:29vw;min-width:270px;max-width:430px;height:100vh;padding:18px 17px 14px;background:var(--panel);border-left:2px solid rgba(233,71,78,.65);box-shadow:-8px 0 28px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(7px)}
+.heading{text-align:center;flex:0 0 auto;margin:1px 0 3px;color:var(--red);font:italic 900 clamp(23px,2.1vw,34px)/1.05 Georgia,'Times New Roman',serif;text-shadow:0 2px 0 #650f14,0 0 13px #e9474e55}
+.subheading{text-align:center;color:#8e8585;font-size:9px;letter-spacing:3px;text-transform:uppercase;margin-top:-4px;margin-bottom:2px}
+#days{display:flex;flex:1;min-height:0;flex-direction:column}
+.day{flex:1;min-height:0;border-top:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;padding:6px 0}
+.day:first-child{border-top:0}
+.day-name{font-size:clamp(9px,.78vw,12px);font-weight:900;letter-spacing:1.45px;color:var(--red-soft);margin-bottom:5px;text-transform:uppercase}
+.entry{display:grid;grid-template-columns:clamp(62px,6.5vw,94px) minmax(0,1fr);gap:10px;align-items:center;min-height:clamp(48px,7.1vh,78px)}
+.thumb{width:100%;height:clamp(48px,7.1vh,78px);border-radius:5px;overflow:hidden;background:#242326;border:1px solid #ffffff24;display:flex;align-items:center;justify-content:center;color:#777;font-size:9px}
+.thumb img,.thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.info{min-width:0}
+.game{font-size:clamp(11px,1vw,15px);font-weight:800;line-height:1.18;color:#fff;overflow-wrap:anywhere}
+.episode{font-size:clamp(9px,.8vw,12px);color:#d8d0ce;margin-top:4px}
+.extra{font-size:clamp(9px,.75vw,11px);color:#aaa;margin-top:3px;line-height:1.2;overflow-wrap:anywhere}
+.blank{font-size:10px;color:#777;font-style:italic}
+#editor{position:fixed;z-index:5;left:calc(min(29vw,430px) + 14px);top:14px;width:min(560px,calc(100vw - min(29vw,430px) - 28px));max-height:calc(100vh - 28px);overflow:auto;padding:14px;background:#111;border:1px solid #444;border-radius:10px;box-shadow:0 10px 35px #000b}
+#editor.hidden{display:none}
+.editor-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.editor-head strong{font-size:12px;color:#ff777b;letter-spacing:1px}
+button,.filelabel{background:#252525;color:#eee;border:1px solid #555;border-radius:6px;padding:7px 9px;font-size:11px;cursor:pointer}
+button:hover,.filelabel:hover{border-color:var(--red)}
+.controls{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
+.dayform{padding:9px 0;border-top:1px solid #303030}
+.dayform b{display:block;color:#ff777b;font-size:10px;letter-spacing:1px;margin-bottom:6px}
+.formgrid{display:grid;grid-template-columns:92px 1fr;gap:8px}
+.upload{height:60px;border:1px dashed #666;border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;color:#aaa;font-size:10px;overflow:hidden;cursor:pointer}
+.upload img,.upload video{width:100%;height:100%;object-fit:cover}
+.upload input{display:none}
+.inputs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.inputs input{min-width:0;width:100%;padding:7px;background:#080808;border:1px solid #383838;border-radius:5px;color:#fff;font-size:11px}
+.inputs input:first-child{grid-column:1/-1}
+.help{font-size:10px;color:#999;line-height:1.4;margin-top:8px}
+#editToggle{position:fixed;left:10px;bottom:10px;z-index:4;opacity:.18;padding:6px 8px;font-size:10px}
+#editToggle:hover{opacity:1}
+body.broadcast #editToggle{display:none}
+body.broadcast #editor{display:none!important}
+@media(max-width:700px){#sidebar{width:38vw;min-width:230px;padding:12px 10px}.entry{grid-template-columns:58px minmax(0,1fr);gap:7px}#editor{left:calc(38vw + 8px);width:calc(62vw - 16px)}}
+</style>
+</head>
+<body>
+<aside id="sidebar">
+  <h1 class="heading">Расписание видео</h1>
+  <div class="subheading">выпуски на неделю</div>
+  <div id="days"></div>
+</aside>
+
+<button id="editToggle">⚙ Редактор</button>
+<section id="editor" class="hidden">
+  <div class="editor-head"><strong>РЕДАКТОР РАСПИСАНИЯ · 7 ДНЕЙ</strong><button id="closeEditor">Скрыть</button></div>
+  <div class="controls">
+    <button id="exportBtn">Экспорт</button>
+    <label class="filelabel">Импорт<input id="importFile" type="file" accept="application/json" hidden></label>
+    <button id="clearBtn">Очистить всё</button>
+    <button id="broadcastBtn">Режим плашки</button>
+  </div>
+  <div id="forms"></div>
+  <div class="help">Загрузи картинку, GIF или видео. Видео будет автоматически идти без звука и по кругу. Изменения сохраняются в браузере. Для OBS можно открыть этот HTML как Browser Source на весь размер сцены — сама плашка останется только слева, остальная часть страницы прозрачная. Для OBS-режима открой файл с параметром ?overlay=1.</div>
+</section>
+<script>
+const names=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
+const empty=()=>({title:'',episode:'',extra:'',data:'',mime:''});
+let items=names.map(empty);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let objectUrls=[];
+function clearUrls(){objectUrls.forEach(URL.revokeObjectURL);objectUrls=[]}
+function blobFor(e){const raw=atob(e.data),a=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return new Blob([a],{type:e.mime})}
+function urlFor(e){const u=URL.createObjectURL(blobFor(e));objectUrls.push(u);return u}
+function renderSidebar(){
+ clearUrls();
+ $('days').innerHTML=names.map((name,i)=>{const e=items[i],has=e.title||e.episode||e.extra||e.data;let thumb='<div class="thumb">ПРЕВЬЮ</div>';if(e.data){const u=urlFor(e);thumb=`<div class="thumb">${e.mime.startsWith('video/')?`<video src="${u}" autoplay muted loop playsinline></video>`:`<img src="${u}" alt="">`}</div>`}
+ return `<section class="day"><div class="day-name">${name}</div>${has?`<div class="entry">${thumb}<div class="info"><div class="game">${esc(e.title)||'Название игры'}</div>${e.episode?`<div class="episode">Серия ${esc(e.episode)}</div>`:''}${e.extra?`<div class="extra">${esc(e.extra)}</div>`:''}</div></div>`:'<div class="blank">Видео пока не запланировано</div>'}</section>`}).join('');
+}
+function renderForms(){
+ $('forms').innerHTML=names.map((name,i)=>{const e=items[i];let preview='＋ Загрузить превью';if(e.data){const u=urlFor(e);preview=e.mime.startsWith('video/')?`<video src="${u}" muted autoplay loop></video>`:`<img src="${u}" alt="">`}
+ return `<div class="dayform"><b>${name.toUpperCase()}</b><div class="formgrid"><label class="upload">${preview}<input type="file" accept="image/*,video/*" data-file="${i}"></label><div class="inputs"><input data-i="${i}" data-k="title" placeholder="Название игры" value="${esc(e.title)}"><input data-i="${i}" data-k="episode" placeholder="Номер серии" value="${esc(e.episode)}"><input data-i="${i}" data-k="extra" placeholder="Дополнительный заголовок" value="${esc(e.extra)}"></div></div></div>`}).join('');
+}
+function render(){clearUrls();renderSidebar();renderForms()}
+function save(){try{localStorage.setItem('leftVideoSchedule',JSON.stringify(items))}catch(e){alert('Хранилище переполнено. Экспортируй расписание и попробуй уменьшить размер видеофайлов.')}}
+try{const s=JSON.parse(localStorage.getItem('leftVideoSchedule'));if(Array.isArray(s)&&s.length===7)items=s.map(x=>({...empty(),...x}))}catch(e){}
+$('forms').addEventListener('input',e=>{const t=e.target;if(t.dataset.i!==undefined){items[+t.dataset.i][t.dataset.k]=t.value;renderSidebar();save()}});
+$('forms').addEventListener('change',async e=>{const t=e.target;if(t.dataset.file===undefined)return;const f=t.files[0];if(!f)return;if(!f.type.startsWith('image/')&&!f.type.startsWith('video/')){alert('Выбери изображение, GIF или видео.');return}const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});items[+t.dataset.file].data=data;items[+t.dataset.file].mime=f.type;save();render()});
+$('editToggle').onclick=()=>$('editor').classList.toggle('hidden');
+$('closeEditor').onclick=()=>$('editor').classList.add('hidden');
+$('broadcastBtn').onclick=()=>{document.body.classList.add('broadcast');$('editor').classList.add('hidden')};
+$('clearBtn').onclick=()=>{if(confirm('Очистить расписание за все семь дней?')){items=names.map(empty);save();render()}};
+$('exportBtn').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(items)],{type:'application/json'}));a.href=u;a.download='raspisanie-video.json';a.click();URL.revokeObjectURL(u)};
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const s=JSON.parse(await f.text());if(!Array.isArray(s)||s.length!==7)throw Error();items=s.map(x=>({...empty(),...x}));save();render()}catch(err){alert('Не удалось прочитать файл расписания.')}e.target.value=''};
+render();
+if(new URLSearchParams(location.search).has('overlay'))document.body.classList.add('broadcast');
+</script>
+</body>
+</html>
