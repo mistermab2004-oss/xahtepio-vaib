@@ -61,3 +61,9 @@ body.holiday-newyear{--accent:#40c8a0;--accent2:#8ddfff;background:radial-gradie
 .pbadge{width:24px;height:24px;object-fit:contain;vertical-align:middle}.mini{display:flex;gap:8px;overflow:auto}.mini a{flex:0 0 80px;font-size:11px;text-decoration:none}.mini img{width:80px;height:110px;object-fit:cover;border-radius:8px}
 .emo{width:28px;height:28px;object-fit:contain;vertical-align:middle}.chatimg{display:block;max-width:100%;max-height:240px;border-radius:10px}
 .picks{display:flex;flex-wrap:wrap;gap:4px;max-height:180px;overflow:auto;margin:8px 0}.picks button{background:#ffffff10;border:0;border-radius:8px;padding:4px;cursor:pointer;font-size:22px}
+#modal.wide{width:min(900px,96vw);max-width:96vw;height:90vh;max-height:90vh;display:flex;flex-direction:column}
+#modal.wide .talk{flex:1;min-height:0;max-height:none}#modal.wide #pick{flex-shrink:0;max-height:35vh;overflow:auto}
+.msg{display:flex;gap:12px;align-items:flex-start}.mcol{min-width:0;flex:1}.mava{position:relative;width:46px;height:46px;flex:0 0 46px}
+.mimg{width:100%;height:100%;border-radius:50%;object-fit:cover}.mframe{position:absolute;inset:-8px;width:62px;height:62px;pointer-events:none}
+.plate{display:inline-block;min-width:150px;padding:6px 18px;border-radius:8px;background-size:cover;background-position:center;font-weight:900}
+.talk .msg .mcol>div{font-size:15px;margin-top:4px}
