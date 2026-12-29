@@ -83,3 +83,15 @@ body.holiday-newyear{--accent:#40c8a0;--accent2:#8ddfff;background:radial-gradie
 #ytbox{left:auto;right:12px;bottom:12px}
 body:has(#ytbox:not([hidden])) .toast{bottom:224px}
 body:has(#ytbox:not([hidden])) .layout{padding-bottom:220px}
+/* ползунки прокрутки: везде, включая окна и меню */
+:root{color-scheme:dark}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:#0b0d12}
+::-webkit-scrollbar-thumb{background:linear-gradient(#ff4d8d,#e9474e 50%,#ff9f43);border-radius:10px;border:3px solid #0b0d12;min-height:48px}
+::-webkit-scrollbar-thumb:hover{border-width:2px;box-shadow:inset 0 0 8px #fff8}
+::-webkit-scrollbar-corner{background:#0b0d12}
+.modal::-webkit-scrollbar-track,.menu::-webkit-scrollbar-track,.talk::-webkit-scrollbar-track,.pllist::-webkit-scrollbar-track{background:transparent;margin:10px 0}
+.modal::-webkit-scrollbar-thumb,.menu::-webkit-scrollbar-thumb,.talk::-webkit-scrollbar-thumb,.pllist::-webkit-scrollbar-thumb{border-color:#171d29}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#e9474e #0b0d12}}
+/* ползунок громкости */
+input[type=range]{accent-color:#e9474e;width:100%}
