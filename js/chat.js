@@ -32,7 +32,7 @@ const P=new Map();
 async function people_(ids){ids=[...new Set(ids.filter(Boolean))];if(ids.length)(await q(sb.from('profiles').select('id,avatar,style').in('id',ids))).forEach(p=>P.set(p.id,p))}
 const plate=(el,s={})=>{const g=hex(s.glow);if(g){el.style.color=g;el.style.textShadow=`0 0 8px ${g}`}if(pic(s.badge)){el.classList.add('plate');el.style.backgroundImage=`url('${pic(s.badge)}')`}};
 const avaBox=p=>`<div class="mava">${img(p?.avatar||C.avatars[0],'mimg')}${pic(p?.style?.avframe)?`<img class="mframe" src="${pic(p.style.avframe)}">`:''}</div>`;
-const baseModal=modal;modal=h=>{$('modal').classList.remove('wide');baseModal(h)};
+new MutationObserver(()=>{if(!$('modal').querySelector(':scope > .talk'))$('modal').classList.remove('wide')}).observe($('modal'),{childList:true});
 const chatTalk=talk;talk=(title,list,send,extra)=>{chatTalk(title,list,send,extra);$('modal').classList.add('wide');
  const rows=[...$('modal').querySelectorAll('.talk .notice')];
  people_(list.map(m=>m.user_id)).then(()=>{rows.forEach((n,i)=>{const p=P.get(list[i].user_id),col=document.createElement('div');col.className='mcol';col.append(...n.childNodes);n.classList.add('msg');n.innerHTML=avaBox(p);n.append(col);plate(col.querySelector('b'),p?.style)});
