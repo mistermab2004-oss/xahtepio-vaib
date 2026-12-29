@@ -107,3 +107,4 @@ input[type=range]{accent-color:#e9474e;width:100%}
 body:has(#ytbox:not([hidden])) .toast{bottom:16px}
 body:has(#ytbox:not([hidden])) .layout{padding-bottom:0}
 @media(max-width:600px){#ytslot #ytbox.big{position:fixed;top:80px;right:6vw}}
+.plrow{display:flex;gap:8px;align-items:center}.plrow a{flex:1;min-width:0}

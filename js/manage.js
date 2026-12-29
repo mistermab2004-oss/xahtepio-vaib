@@ -95,7 +95,7 @@ const card1=card;card=x=>{const h=card1(x),l=x.list;if(!l?.length)return h;
  return h.replace('<article class="card">','<article class="card pl">').replace('<div class="cardbody">',()=>strip+'<div class="cardbody">')};
 const act1=action;action=async(name,arg)=>{
  if(name==='list'){const x=items.find(i=>i.id===arg);if(!x)return;
-  return modal(`<h2>📚 ${esc(x.title)}</h2><p class="muted">${x.list?.length||0} видео</p><div class="pllist">${(x.list||[]).map((v,i)=>`<a href="${url(v.u)}" target="_blank" rel="noopener">${img(thumb(v.u),'plthumb')}<span><b>${i+1}.</b> ${esc(v.t)}</span></a>`).join('')}</div>${edit()?btn('＋ Добавить видео','addvid:'+arg,'primary'):''}`)}
+  return modal(`<h2>📚 ${esc(x.title)}</h2><p class="muted">${x.list?.length||0} видео</p><div class="pllist">${(x.list||[]).map((v,i)=>`<div class="plrow"><a href="${url(v.u)}" target="_blank" rel="noopener">${img(thumb(v.u),'plthumb')}<span><b>${i+1}.</b> ${esc(v.t)}</span></a>${edit()?btn('✕','rmvid:'+arg+'.'+i,'danger'):''}</div>`).join('')}</div>${edit()?btn('＋ Добавить видео','addvid:'+arg,'primary'):''}`)}
  await act1(name,arg);
  if(name==='merge'||name==='addvid'){const boxes=[...$('modal').querySelectorAll('form input[type=checkbox]')];if(!boxes.length)return;
   boxes[0].closest('label').insertAdjacentHTML('beforebegin','<div class="row plpick"><input id="plq" placeholder="Поиск по названию"><button type="button" class="btn" id="plall">☑ Выделить все</button><span class="muted" id="plcount">Выбрано: 0</span></div>');
@@ -125,7 +125,7 @@ const act2=action;action=async(name,arg)=>{
  if(name==='mkpl'){const x=items.find(i=>i.id===arg),list=x?.yt?.match(/[?&]list=([\w-]+)/)?.[1];if(!isGod()||!list)return;
   const key=localStorage.getItem('yt-key')||prompt('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);toast('Собираю плейлист…');
   let v;try{v=await videosOf(list,key)}catch(e){return toast(e.message)}if(!v.length)return toast('В плейлисте не нашлось видео');
-  const old=x.list||[],all_=uniq([...old,...v]),added=all_.length-old.length;
+  const gone=new Set(cfg['cats:skip-'+arg]||[]),old=x.list||[],all_=uniq([...old,...v.filter(i=>!gone.has(i.u))]),added=all_.length-old.length;
   await q(sb.from('items').update({list:all_,poster:x.poster||thumb(v[0].u)}).eq('id',arg));closeModal();await load();toast(old.length?'Добавлено новых видео: '+added:'Плейлист готов: '+all_.length+' видео');return route()}
  await act2(name,arg);
  if(name==='edit'){const x=items.find(i=>i.id===arg),f=$('modal').querySelector('form');if(!f||!x||!isGod()||!/[?&]list=/.test(x.yt||''))return;const m=plMode(x);if(m==='off')return;
@@ -151,3 +151,14 @@ const act4=action;action=async(name,arg)=>{
  const now=ruleOf({cat:ck,sub:sk}),own=n.who!==undefined;
  return form('Правила: '+esc(n.n),(sk?box('own',own,'Свои правила (без галочки действуют правила категории)'):'')+'<p class="muted">Кто может менять статусы (никто не отмечен = статусов нет)</p>'+EDITORS.map(k=>box(k,now.who.includes(k),ROLES[k][0])).join('')+sel('max','Сколько статусов на карточке',{1:'1',2:'2',3:'3'},String(now.max)),async d=>{
   if(sk&&!('own'in d)){delete n.who;delete n.max}else{n.who=EDITORS.filter(k=>k in d);n.max=+d.max}await save()})};
+
+// Удалить одно видео из плейлиста
+const act5=action;action=async(name,arg)=>{
+ if(name!=='rmvid')return act5(name,arg);
+ const[id,i]=arg.split('.'),x=items.find(v=>v.id===id),v=x?.list?.[+i];if(!edit()||!v||window.removing)return;
+ if(!confirm('Убрать из плейлиста: '+v.t+'?'))return;window.removing=true;
+ try{const top=$('modal').querySelector('.pllist')?.scrollTop||0,rest=x.list.filter(e=>e.u!==v.u),add=async(k,u)=>q(sb.from('settings').upsert({key:k,value:[...new Set([...(cfg[k]||[]),u])]}));
+  await q(sb.from('items').update({list:rest.length?rest:null}).eq('id',id));
+  await add('cats:skip-'+id,v.u);await add('cats:split-'+arch,v.u);await load();await route();
+  if(!rest.length){closeModal();return toast('Плейлист опустел: осталась обычная карточка')}
+  await action('list',id);const l=$('modal').querySelector('.pllist');if(l)l.scrollTop=top}finally{window.removing=false}};
