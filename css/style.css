@@ -52,3 +52,4 @@ body.holiday-newyear{--accent:#40c8a0;--accent2:#8ddfff;background:radial-gradie
 .btn.yt{background:#c4161c;color:#fff!important;text-decoration:none;text-align:center;border:0}.sublist{margin:6px 0 6px 24px}.chk{width:auto}
 @media(max-width:520px){#archPanel{flex-basis:100%;flex-wrap:wrap}#archPanel:not(.show){display:none}}
 .plbadge{position:absolute;left:8px;bottom:10px;background:#c4161c;color:#fff;border-radius:7px;padding:4px 8px;font-size:11px;font-weight:900;pointer-events:none}.plist li{margin:8px 0}.plist a{color:var(--accent2)}
+.talk{max-height:45vh;overflow:auto;margin:10px 0}.talk .notice div{white-space:pre-wrap;overflow-wrap:anywhere}#say input{flex:1}[hidden]{display:none!important}
