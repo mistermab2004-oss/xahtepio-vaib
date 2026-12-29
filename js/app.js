@@ -42,14 +42,16 @@ const clean=t=>String(t).replace(/\(.*?\)|\[.*?\]|прохождение|#\d+|\|
 async function steam(title){const{data,error}=await sb.functions.invoke('steam',{body:{term:clean(title)}});if(error)throw error;return data.map(g=>({name:g.name,link:`https://store.steampowered.com/app/${g.id}/`,poster:`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${g.id}/library_600x900.jpg`}))}
 const exact=async t=>(await steam(t)).find(g=>norm(g.name)===norm(t));
 const uniq=l=>[...new Map(l.map(v=>[v.u,v])).values()];
-async function load(){await fetchAll();items.forEach(i=>{if(i.list)i.list=uniq(i.list)});applyCats();all=items;items=all.filter(x=>(x.arch||'hunter')===arch)}
+let queue=Promise.resolve(),timer;
+const load=()=>queue=queue.catch(()=>{}).then(doLoad);
+async function doLoad(){await fetchAll();items.forEach(i=>{if(i.list)i.list=uniq(i.list)});applyCats();all=items;items=all.filter(x=>(x.arch||'hunter')===arch)}
 async function fetchAll(){if(!sb){const d=window.HV_ARCHIVE;items=[];for(const[cat,v]of Object.entries(d))for(const[s,l]of Object.entries(Array.isArray(v)?{'':v}:v))l.forEach((x,i)=>items.push({...x,id:cat+s+i,cat,sub:s,type:cat==='reactions'?'reaction':'game'}));return}
  const{data:{session}}=await sb.auth.getSession();
  me=session?(await q(sb.from('profiles').select().eq('id',session.user.id).maybeSingle())):null;
- items=[];for(let from=0,part;!part||part.length===1000;from+=1000){part=await q(sb.from('items').select().order('created_at').order('id').range(from,from+999));items.push(...part)}
+ const fresh=[];for(let from=0,part;!part||part.length===1000;from+=1000){part=await q(sb.from('items').select().order('created_at').order('id').range(from,from+999));fresh.push(...part)}
  if(!session&&localStorage.getItem('hv-guest'))me={id:'guest',guest:true,name:'Лепс',role:'leps',avatar:'user/roles/leps.png'};
  cfg=Object.fromEntries((await q(sb.from('settings').select())).map(r=>[r.key,r.value]));
- favs=new Set(me?.guest?JSON.parse(localStorage.getItem('hv-gfav')||'[]'):me?(await q(sb.from('favorites').select('item_id'))).map(r=>r.item_id):[])}
+ favs=new Set(me?.guest?JSON.parse(localStorage.getItem('hv-gfav')||'[]'):me?(await q(sb.from('favorites').select('item_id'))).map(r=>r.item_id):[]);items=fresh}
 function card(x){const a=(t,n,c)=>btn(t,n+':'+x.id,c);let b='';
  if(x.pending){if(edit())b=a('Согласиться','approve','good')+a('Отказать','del','danger')}
  else if(act()){const c=tree.find(c=>c.k===x.cat),m={passed:['move.passed','good'],abandoned:['move.abandoned','danger'],send:['send',''],debt:['move.debts',''],watched:['move.filmed','good'],rehab:['rehab','good']};b=(c?.s[x.sub]?.b??c?.b??[]).map(k=>a(BTN[k],...m[k])).join('')}
@@ -203,7 +205,7 @@ $('volume').oninput=e=>music.volume=e.target.value/100;
 $('modalBack').onclick=e=>{if(e.target.id==='modalBack')closeModal()};
 addEventListener('hashchange',()=>{sub='';search='';closeModal();route()});
 (async()=>{theme();try{await load()}catch(e){console.error(e)}await route();if(!sb)toast('База не подключена: только просмотр');
- sb?.channel('items').on('postgres_changes',{event:'*',schema:'public',table:'items'},async()=>{await load();if(!$('modalBack').classList.contains('show')&&!['#/login','#/register'].includes(location.hash))route()}).subscribe()})();
+ sb?.channel('items').on('postgres_changes',{event:'*',schema:'public',table:'items'},()=>{clearTimeout(timer);timer=setTimeout(async()=>{await load();if(!$('modalBack').classList.contains('show')&&!['#/login','#/register'].includes(location.hash))route()},600)}).subscribe()})();
 // Автозапуск музыки
 (()=>{
   const events=['click','keydown','touchend'];
