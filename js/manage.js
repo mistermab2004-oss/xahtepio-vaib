@@ -1,7 +1,9 @@
 // Категории, свои кнопки, статусы и саундтрек
 const STATUS_CATS=['fnf','mods','comics','reactions'],EDITORS=['god','hunterio','mudon','bread'];
 const isGod=()=>role()==='god';
-const ruleOf=x=>{const c=tree.find(c=>c.k===x.cat);return{who:c?.who??(STATUS_CATS.includes(x.cat)?EDITORS:[]),max:c?.max||1}};
+const SUB_DEFAULT=['films','otherActivity'];
+const ruleOf=x=>{const c=tree.find(c=>c.k===x.cat),n=c?.s?.[x.sub],def=STATUS_CATS.includes(x.cat)||(arch==='hunter'&&x.cat==='other'&&SUB_DEFAULT.includes(x.sub))?EDITORS:[];
+ return{who:n?.who??c?.who??def,max:n?.max??c?.max??1}};
 const canStatus=x=>!x.pending&&(isGod()?ruleOf(x).who.length>0:ruleOf(x).who.includes(role()));
 function statusHtml(x){const l=[...(x.status?[{t:x.status,c:x.color}]:[]),...(x.extra||[])],can=canStatus(x);
  if(!l.length&&!can)return'';return `<button class="posterbadge stack" data-a="status:${x.id}">${(l.length?l:[{t:'Статус ✎'}]).map(s=>glow(s.t,s.c)).join('')}</button>`}
@@ -139,3 +141,13 @@ const act3=action;action=async(name,arg)=>{
  if(name!=='fixlinks')return act3(name,arg);
  if(!isGod()||window.fixing)return;if(!FIXABLE.includes(arg))return;const l=misplaced(arg);if(!l.length||!confirm('Перенести ссылки в поле YouTube у карточек: '+l.length+'?'))return;
  window.fixing=true;try{for(const x of l)await q(sb.from('items').update({yt:x.link,link:''}).eq('id',x.id));toast('Исправлено: '+l.length);await load();route()}finally{window.fixing=false}};
+
+// Правила статусов отдельно для категории и подкатегории
+const cats2=PAGES.cats;PAGES.cats=()=>{const[t,h]=cats2();if(!isGod())return[t,h];
+ return[t,h.replace(/<button[^>]*data-a="btns:([^".]+\.[^"]+)"/g,(m,id)=>btn('⚖ Правила','m:rule.'+id)+m)]};
+const act4=action;action=async(name,arg)=>{
+ if(name!=='m'||!arg.startsWith('rule.'))return act4(name,arg);
+ if(!isGod())return;const[,ck,sk]=arg.split('.'),n=node_(ck,sk);if(!n)return;
+ const now=ruleOf({cat:ck,sub:sk}),own=n.who!==undefined;
+ return form('Правила: '+esc(n.n),(sk?box('own',own,'Свои правила (без галочки действуют правила категории)'):'')+'<p class="muted">Кто может менять статусы (никто не отмечен = статусов нет)</p>'+EDITORS.map(k=>box(k,now.who.includes(k),ROLES[k][0])).join('')+sel('max','Сколько статусов на карточке',{1:'1',2:'2',3:'3'},String(now.max)),async d=>{
+  if(sk&&!('own'in d)){delete n.who;delete n.max}else{n.who=EDITORS.filter(k=>k in d);n.max=+d.max}await save()})};
