@@ -121,10 +121,11 @@ const act2=action;action=async(name,arg)=>{
  if(name==='mkpl'){const x=items.find(i=>i.id===arg),list=x?.yt?.match(/[?&]list=([\w-]+)/)?.[1];if(!isGod()||!list)return;
   const key=localStorage.getItem('yt-key')||prompt('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);toast('Собираю плейлист…');
   let v;try{v=await videosOf(list,key)}catch(e){return toast(e.message)}if(!v.length)return toast('В плейлисте не нашлось видео');
-  await q(sb.from('items').update({list:v,poster:x.poster||thumb(v[0].u)}).eq('id',arg));closeModal();await load();toast('Плейлист готов: '+v.length+' видео');return route()}
+  const old=x.list||[],all_=uniq([...old,...v]),added=all_.length-old.length;
+  await q(sb.from('items').update({list:all_,poster:x.poster||thumb(v[0].u)}).eq('id',arg));closeModal();await load();toast(old.length?'Добавлено новых видео: '+added:'Плейлист готов: '+all_.length+' видео');return route()}
  await act2(name,arg);
- if(name==='edit'){const x=items.find(i=>i.id===arg),f=$('modal').querySelector('form');if(!f||!x||!isGod()||x.list?.length||!/[?&]list=/.test(x.yt||''))return;const m=plMode(x);if(m==='off')return;
-  f.insertAdjacentHTML('afterbegin',btn('📚 Сделать плейлист из ссылки','mkpl:'+arg,'primary').replace('<button','<button type="button"'));
+ if(name==='edit'){const x=items.find(i=>i.id===arg),f=$('modal').querySelector('form');if(!f||!x||!isGod()||!/[?&]list=/.test(x.yt||''))return;const m=plMode(x);if(m==='off')return;
+  f.insertAdjacentHTML('afterbegin',btn(x.list?.length?'🔄 Обновить плейлист из ссылки':'📚 Сделать плейлист из ссылки','mkpl:'+arg,'primary').replace('<button','<button type="button"'));
   if(m==='replace')f.querySelector('[data-a^="split:"]')?.remove()}};
 
 // Бог: перенести YouTube-ссылки реакций из «Ссылка» в поле YouTube
