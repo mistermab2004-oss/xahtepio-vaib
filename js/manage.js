@@ -131,10 +131,11 @@ const act2=action;action=async(name,arg)=>{
   if(m==='replace')f.querySelector('[data-a^="split:"]')?.remove()}};
 
 // Бог: перенести YouTube-ссылки реакций из «Ссылка» в поле YouTube
-const misplaced=()=>items.filter(x=>x.cat==='reactions'&&/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(x.link||'')&&(!x.yt||x.yt===x.link));
-const lib1=PAGES.lib;PAGES.lib=cat=>{const[t,h]=lib1(cat),n=cat==='reactions'&&isGod()?misplaced().length:0;
- return[t,n?h.replace('<div class="toolbar">',()=>'<div class="toolbar">'+btn('🔧 Починить ссылки ('+n+')','fixlinks')):h]};
+const FIXABLE=['reactions','other'];
+const misplaced=cat=>items.filter(x=>x.cat===cat&&/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(x.link||'')&&(!x.yt||x.yt===x.link));
+const lib1=PAGES.lib;PAGES.lib=cat=>{const[t,h]=lib1(cat),n=FIXABLE.includes(cat)&&isGod()?misplaced(cat).length:0;
+ return[t,n?h.replace('<div class="toolbar">',()=>'<div class="toolbar">'+btn('🔧 Починить ссылки ('+n+')','fixlinks:'+cat)):h]};
 const act3=action;action=async(name,arg)=>{
  if(name!=='fixlinks')return act3(name,arg);
- if(!isGod()||window.fixing)return;const l=misplaced();if(!l.length||!confirm('Перенести ссылки в поле YouTube у карточек: '+l.length+'?'))return;
+ if(!isGod()||window.fixing)return;if(!FIXABLE.includes(arg))return;const l=misplaced(arg);if(!l.length||!confirm('Перенести ссылки в поле YouTube у карточек: '+l.length+'?'))return;
  window.fixing=true;try{for(const x of l)await q(sb.from('items').update({yt:x.link,link:''}).eq('id',x.id));toast('Исправлено: '+l.length);await load();route()}finally{window.fixing=false}};
