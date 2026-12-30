@@ -32,7 +32,7 @@ const baseAction=action;action=async(name,arg)=>{
  if(name==='chats')return showChats();
  if(name==='chat')return showChat(arg);
  if(name==='cdel'){const[cid,item]=arg.split('.');await q(sb.from('comments').delete().eq('id',cid));await social();return showComments(item)}
- if(name==='chatdel'){if(!confirm('Удалить чат для всех?'))return;await q(sb.from('chats').delete().eq('id',arg));await social();return showChats()}
+ if(name==='chatdel'){if(!await ask('Удалить чат для всех?'))return;await q(sb.from('chats').delete().eq('id',arg));await social();return showChats()}
  if(name==='newchat'){openView=null;modal(`<h2>Новый чат</h2><form class="formgrid" id="nc"><input name="title" maxlength="60" placeholder="Название группы (если людей несколько)">${S.u.filter(u=>u.id!==me.id&&u.role!=='demon').map(u=>`<label class="row"><input type="checkbox" class="chk" name="${u.id}">${esc(u.name)}</label>`).join('')}<button class="btn primary">Создать</button></form>`);
   $('nc').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),ids=S.u.map(u=>u.id).filter(i=>i in d);if(!ids.length)return toast('Отметь хотя бы одного');
    const old=ids.length===1&&S.ch.find(c=>!c.title&&c.members.length===2&&c.members.includes(ids[0]));if(old)return showChat(old.id);

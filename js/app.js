@@ -5,7 +5,7 @@ const MAIL='@mistermab2004-oss.github.io';
 const ROLES={god:['Бог','👑'],hunterio:['Хантерио','🛡️'],mudon:['Мудон','✏️'],bread:['Хлеб','🍞'],leps:['Лепс','👁️'],demon:['Демон','⛔']};
 const DEF=[['passed','🎮 Пройденные'],['party','🌙 На вечерок'],['unpassed','🕹️ Не пройденные'],['debts','📌 Долги'],['reactions','🎬 Реакции'],['fnf','🎵 ФНФ'],['mods','🧩 Моды'],['comics','📖 Комиксы'],['abandoned','🗑️ Заброшенные'],['unlikely','🤔 Врядли'],['other','📦 Другое'],['recommendations','⭐ Рекомендации']];
 const DSUB={debts:{debts:'Долги',mabs:'Поиграть с Мабом',toch:'Точно'},reactions:{toFilm:'Надо снять',filmed:'Отснятые',toPodd:'Для стрима',abandoned:'Заброшенные реакции'},other:{castle:'Замок',characters:'Персонажи',hunterTries:'Хантер пробует',cities:'Города',gratitude:'Благодарности',films:'Фильмы',interesting:'Самое интересное',prazdnik:'Новый Год',doso:'Достопримечательности',otherActivity:'Другая деятельность'},recommendations:{game:'Игры',reaction:'Реакции'}};
-let CATS=[],SUBS={},tree=[],all=[],arch=localStorage.getItem('hv-arch')==='mab'?'mab':'hunter';
+let CATS=[],SUBS={},tree=[],all=[],arch=localStorage.getItem('hv-arch')||'hunter';
 const ARCH={hunter:{name:'XAHTEPIO VAIB',logo:'logo',icon:'site-icon',yt:['XaHTepplaystream','timewithxahtep4954']},mab:{name:'MABARIO VAIB',logo:'logo_mab',icon:'mab_icon',yt:['MisterMABPlay']}};
 const BTN={passed:'Пройдено',abandoned:'Заброшено',send:'Отправить',debt:'Долг',watched:'Посмотрено',rehab:'Реабилитация'};
 const DB={unpassed:['passed','abandoned'],debts:['send','abandoned'],unlikely:['debt'],reactions:['watched','abandoned'],abandoned:['rehab']};
@@ -114,9 +114,9 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  if(name==='shift'){if(!edit()||x?.cat!=='inbox')return;const l=[];tree.filter(c=>c.k!=='recommendations').forEach(c=>{const e=Object.entries(c.s);e.length?e.forEach(([k,v])=>l.push([c.n+' › '+esc(v.n),c.k,k])):l.push([c.n,c.k,''])});return choose('Куда переместить?',l,(cat,s)=>q(sb.from('items').update({cat,sub:s,type:cat==='reactions'?'reaction':'game'}).eq('id',arg)))}
  if(name==='newcat')return form('Новая категория',inp('n','Название','','required'),async d=>{tree.push({k:id,n:d.n,b:[],s:{}});await save()});
  if(name==='newsub')return form('Новая подкатегория',inp('n','Название','','required'),async d=>{C0.s[id]={n:d.n};await save()});
- if(name==='delcat'){if(!confirm('Убрать? Карточки останутся в базе.'))return;if(sk)delete C0.s[sk];else tree=tree.filter(c=>c!==C0);await save();return route()}
+ if(name==='delcat'){if(!await ask('Убрать? Карточки останутся в базе.'))return;if(sk)delete C0.s[sk];else tree=tree.filter(c=>c!==C0);await save();return route()}
  if(name==='btns'){const t=sk?C0.s[sk]:C0,cur=t.b??C0.b;return form('Кнопки',Object.entries(BTN).map(([k,n])=>`<label class="row"><input type="checkbox" class="chk" name="${k}" ${cur.includes(k)?'checked':''}>${n}</label>`).join(''),async d=>{t.b=Object.keys(BTN).filter(k=>k in d);await save()})}
- if(name==='import'){if(window.importing)return toast('Загрузка уже идёт, подожди');window.importing=true;try{const key=prompt('Ключ YouTube Data API v3',localStorage.getItem('yt-key')||'');if(!key)return;localStorage.setItem('yt-key',key);toast('Загружаю плейлисты…');
+ if(name==='import'){if(window.importing)return toast('Загрузка уже идёт, подожди');window.importing=true;try{const key=await askText('Ключ YouTube Data API v3',localStorage.getItem('yt-key')||'');if(!key)return;localStorage.setItem('yt-key',key);toast('Загружаю плейлисты…');
   const api=async p=>{const j=await(await fetch('https://www.googleapis.com/youtube/v3/'+p+'&key='+encodeURIComponent(key))).json();if(j.error){toast(j.error.message);throw j.error}return j};
   const seen=new Set(all.flatMap(i=>[i.yt,i.link,...(i.list||[]).map(v=>v.u)])),rows=[];
   (cfg['cats:split-'+arch]||[]).forEach(u=>seen.add(u));
@@ -129,24 +129,24 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
      else if(/реакц|react/i.test(p.snippet.title))await videos(p.id,true)}}while(t);
    await videos(c.contentDetails.relatedPlaylists.uploads,false)}
   if(rows.length)await q(sb.from('items').insert(rows));toast('Добавлено: '+rows.length);await load();return route()}finally{window.importing=false}}
- if(name==='autofill'){if(!edit())return;const l=items.filter(i=>i.type==='game'&&(!i.link||i.link==='#'||!i.poster));if(!confirm('Искать в Steam для карточек: '+l.length+'?'))return;toast('Ищу, подожди…');let n=0;
+ if(name==='autofill'){if(!edit())return;const l=items.filter(i=>i.type==='game'&&(!i.link||i.link==='#'||!i.poster));if(!await ask('Искать в Steam для карточек: '+l.length+'?'))return;toast('Ищу, подожди…');let n=0;
   for(const i of l){let g;try{g=await exact(i.title)}catch(e){toast('Функция steam не отвечает');break}if(!g)continue;await q(sb.from('items').update({link:i.link&&i.link!=='#'?i.link:g.link,poster:i.poster||g.poster}).eq('id',i.id));n++}
   toast('Заполнено: '+n+' из '+l.length);await load();return route()}
  if(name==='find'){const l=await steam(x.title).catch(()=>null);if(!l?.length)return toast('В Steam не найдено');return choose('Какая игра?',l.map(g=>[esc(g.name),g]),g=>q(sb.from('items').update({link:g.link,poster:g.poster}).eq('id',arg)))}
- if(name==='wipe'){if(!edit()||!confirm('Удалить ВСЕ карточки из «Разобрать» в этом архиве? Вернуть будет нельзя.'))return;await q(sb.from('items').delete().eq('cat','inbox').eq('arch',arch))}
+ if(name==='wipe'){if(!edit()||!await ask('Удалить ВСЕ карточки из «Разобрать» в этом архиве? Вернуть будет нельзя.'))return;await q(sb.from('items').delete().eq('cat','inbox').eq('arch',arch))}
  if(name==='merge'){if(!edit())return;const l=items.filter(i=>i.cat===arg&&(!SUBS[arg]||(i.sub in SUBS[arg]?i.sub:Object.keys(SUBS[arg])[0])===sub)&&(i.list?.length||url(i.yt)||url(i.link)));
   return form('Собрать плейлист',inp('n','Название плейлиста','','required')+l.map(i=>`<label class="row"><input type="checkbox" class="chk" name="${i.id}">${esc(i.title)}</label>`).join(''),async d=>{const p=l.filter(i=>i.id in d);if(p.length<2)return toast('Отметь хотя бы две карточки');
    await q(sb.from('items').insert({title:d.n,arch,cat:arg,sub:p[0].sub||'',type:p[0].type,poster:p[0].poster,added_name:me.name,list:uniq(p.flatMap(i=>i.list?.length?i.list:[{t:i.title,u:i.yt||i.link}]))}));
    await q(sb.from('items').delete().in('id',p.map(i=>i.id)));await load()})}
- if(name==='poster'){if(!edit()||!x)return;const t=prompt('Что искать?',clean(x.title).replace(/реакция( на)?/i,'').trim());if(!t)return;toast('Ищу…');const e=encodeURIComponent(t),get=async u=>{try{return await(await fetch(u)).json()}catch{return null}};
+ if(name==='poster'){if(!edit()||!x)return;const t=await askText('Что искать?',clean(x.title).replace(/реакция( на)?/i,'').trim());if(!t)return;toast('Ищу…');const e=encodeURIComponent(t),get=async u=>{try{return await(await fetch(u)).json()}catch{return null}};
   const wiki=l=>get(`https://${l}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=600&pilicense=any&gsrsearch=${e}`).then(j=>Object.values(j?.query?.pages||{}).map(v=>[v.title,v.thumbnail?.source]));
   const[tv,ru,en]=await Promise.all([get('https://api.tvmaze.com/search/shows?q='+e),wiki('ru'),wiki('en')]);
   const l=[...(tv||[]).slice(0,6).map(v=>[v.show.name,v.show.image?.original]),...ru,...en].filter(v=>url(v[1]));
   modal(`<h2>Выбери постер</h2><div class="grid">${l.map((v,i)=>`<div data-p="${i}" style="cursor:pointer">${img(v[1],'poster')}<div>${esc(v[0])}</div></div>`).join('')||'<p>Ничего не нашлось</p>'}</div><p><a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${e}+poster">Искать фан-постер в Google Картинках</a></p>`);
   $('modal').querySelectorAll('[data-p]').forEach(b=>b.onclick=async()=>{await q(sb.from('items').update({poster:l[b.dataset.p][1]}).eq('id',arg));closeModal();await load();route()});return}
- if(name==='split'){if(!edit()||!x||window.splitting)return;if(!confirm('Разобрать на отдельные видео? Карточка плейлиста удалится, видео попадут в «Разобрать».'))return;window.splitting=true;try{
+ if(name==='split'){if(!edit()||!x||window.splitting)return;if(!await ask('Разобрать на отдельные видео? Карточка плейлиста удалится, видео попадут в «Разобрать».'))return;window.splitting=true;try{
   let l=x.list||[];const pl=(x.yt||'').match(/[?&]list=([\w-]+)/)?.[1];
-  if(pl){const key=localStorage.getItem('yt-key')||prompt('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);toast('Разбираю…');let t='';
+  if(pl){const key=localStorage.getItem('yt-key')||await askText('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);toast('Разбираю…');let t='';
    do{const j=await(await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet&maxResults=50&playlistId=${pl}&pageToken=${t}&key=${encodeURIComponent(key)}`)).json();if(j.error)return toast(j.error.message);t=j.nextPageToken||'';
     l=l.concat(j.items.filter(v=>v.snippet.thumbnails.high).map(v=>({t:v.snippet.title,u:'https://www.youtube.com/watch?v='+v.snippet.resourceId.videoId})))}while(t)}
   const have=new Set(all.filter(i=>i.id!==arg).flatMap(i=>[i.yt,i.link,...(i.list||[]).map(v=>v.u)]));
@@ -155,7 +155,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
   if(rows.length)await q(sb.from('items').insert(rows));
   if(pl)await q(sb.from('settings').upsert({key:'cats:split-'+arch,value:[...new Set([...(cfg['cats:split-'+arch]||[]),x.yt])]}));
   await q(sb.from('items').delete().eq('id',arg));closeModal();await load();toast('Добавлено в «Разобрать»: '+rows.length);return route()}finally{window.splitting=false}}
- if(name==='shorts'){if(!['god','hunterio'].includes(role())||window.importing)return;const key=localStorage.getItem('yt-key')||prompt('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);window.importing=true;toast('Загружаю шортсы…');
+ if(name==='shorts'){if(!['god','hunterio'].includes(role())||window.importing)return;const key=localStorage.getItem('yt-key')||await askText('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);window.importing=true;toast('Загружаю шортсы…');
   try{const api=async p=>(await fetch('https://www.googleapis.com/youtube/v3/'+p+'&key='+encodeURIComponent(key))).json(),vid=u=>String(u||'').match(/(?:v=|shorts\/|youtu\.be\/)([\w-]{11})/)?.[1];
    const seen=new Set(all.flatMap(i=>[i.yt,i.link,...(i.list||[]).map(v=>v.u)]).map(vid)),rows=[];
    for(const h of ARCH[arch].yt){const c=await api('channels?part=id&forHandle='+h);if(c.error)return toast(c.error.message);const id=c.items?.[0]?.id;if(!id)continue;let t='';
@@ -166,7 +166,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  else if(name==='send')return choose('Куда отправить?',[['Долги (Точно)','debts','toch'],['Пройдено','passed'],['Не пройдено','unpassed'],['На вечерок','party']],(c,s)=>move(arg,c,s));
  else if(name==='rehab'){if(x.type==='reaction')await move(arg,'reactions','toFilm');else return choose('Реабилитация',[['Долг','debts'],['Не пройдено','unpassed']],c=>move(arg,c))}
  else if(name==='approve')return choose('В какой список?',x.type==='reaction'?[['Надо снять','reactions','toFilm'],['Снятое','reactions','filmed']]:[['Долг','debts','debts'],['Точно','debts','toch'],['Врядли','unlikely','']],(cat,s)=>q(sb.from('items').update({cat,sub:s,pending:false}).eq('id',arg)));
- else if(name==='del'){if(!confirm('Удалить навсегда?'))return;await q(sb.from('items').delete().eq('id',arg));closeModal()}
+ else if(name==='del'){if(!await ask('Удалить навсегда?'))return;await q(sb.from('items').delete().eq('id',arg));closeModal()}
  else if(name==='fav')await q(favs.has(arg)?sb.from('favorites').delete().eq('item_id',arg):sb.from('favorites').insert({item_id:arg}));
  else if(name==='status')return act()&&form('Статус',sel('p','Выбери',Object.fromEntries(STAT.map((s,i)=>[i,s[0]])))+inp('t','или свой текст','','maxlength="50"'),d=>q(sb.rpc('set_status',{i:arg,t:d.t||STAT[d.p][0],col:STAT[d.p][1]})).then(load));
  else if(name==='add')return form('Добавить',fields(),async d=>{await q(sb.from('items').insert({...await read(d),arch,cat:arg,sub:SUBS[arg]?sub:'',type:arg==='reactions'?'reaction':'game',added_name:me.name}));await load()});
@@ -179,7 +179,7 @@ async function action(name,arg){const x=items.find(i=>i.id===arg);
  else if(name==='accept')await q(sb.from('friends').update({accepted:true}).eq('from_id',arg).eq('to_id',me.id));
  else if(name==='unfriend')await q(sb.from('friends').delete().or(`from_id.eq.${arg},to_id.eq.${arg}`).or(`from_id.eq.${me.id},to_id.eq.${me.id}`));
  else if(name==='user'){const p=await q(sb.from('profiles').select().eq('id',arg).single());return form('Аккаунт',inp('name','Имя',p.name,'required')+sel('role','Роль',Object.fromEntries(Object.entries(ROLES).map(([k,v])=>[k,v[0]])),p.role),d=>q(sb.from('profiles').update(d).eq('id',arg)).then(load))}
- else if(name==='kill'){if(!confirm('Удалить аккаунт?'))return;await q(sb.rpc('delete_user',{u:arg}))}
+ else if(name==='kill'){if(!await ask('Удалить аккаунт?'))return;await q(sb.rpc('delete_user',{u:arg}))}
  else if(name==='icon')return form('Иконка роли','<input type="file" name="file" accept="image/*" required>',async d=>{const p=await picture(d.file,64);if(p){await q(sb.from('settings').upsert({key:'icons',value:{...cfg.icons,[arg]:p}}));await load()}});
  else if(name==='logout'){await sb.auth.signOut();location.hash='#/passed'}
  await load();route()}
@@ -191,7 +191,7 @@ async function route(){let p=location.hash.slice(2)||'passed';const inbox=edit()
  $('nav').innerHTML=CATS.filter(c=>(c[0]!=='inbox'||inbox)&&(c[0]!=='shorts'||items.some(x=>x.cat==='shorts'))).map(([k,n])=>`<a class="tab ${k===p?'active':''}" href="#/${k}">${n}<span class="count">${items.filter(x=>x.cat===k).length}</span></a>`).join('');
  $('profileBtn').innerHTML=me?ava(me)+esc(me.name)+' ⌄':'Войти ⌄';
  $('profileMenu').innerHTML=(me?.guest?[['profile','👁️ Гость'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['register','Регистрация'],['login','Войти'],['settings','⚙ Настройки']]:me?[['profile','👤 Мой профиль'],['games','♥ Любимые игры'],['videos','♥ Любимые реакции'],['users','👥 Пользователи'],['friends','🤝 Друзья'],['history','📊 Изменения'],['settings','⚙ Настройки'],...(edit()?[['cats','🗂️ Категории']]:[]),...(role()==='god'?[['admin','👑 Управление']]:[])]:[['login','Войти'],['register','Регистрация'],['settings','⚙ Настройки']]).map(([k,n])=>`<a href="#/${k}">${n}</a>`).join('')+(['god','hunterio'].includes(role())?'<a href="schedule.html" target="_blank">🗓️ Расписание</a>'+btn('⬇ Из YouTube','import')+btn('📱 Загрузить шортсы','shorts'):'')+(edit()?btn('✨ Найти постеры','autofill'):'')+btn('🎲 Во что поиграть?','random')+(me?btn('↪ Выйти','logout'):btn('👁️ Войти как гость','guest'));
- const A=ARCH[arch];document.title=A.name;$('logo').src=`user/system/${A.logo}.png`;$('logo').alt=A.name;document.querySelector('link[rel=icon]').href=`user/system/${A.icon}.png`;
+ const A=ARCH[arch];document.title=A.name;const src=v=>/^https:/.test(v)?v:`user/system/${v}.png`;$('logo').src=src(A.logo);$('logo').alt=A.name;document.querySelector('link[rel=icon]').href=src(A.icon);
  $('archPanel').innerHTML=Object.entries(ARCH).map(([k,v])=>`<button class="btn ${k===arch?'primary':''}" data-a="arch:${k}">${v.name}</button>`).join('');
  let title,html;if(role()==='demon'){[title,html]=['⛔ Бан','<div class="empty">Этот аккаунт заблокирован.</div>'+btn('Выйти','logout')]}
  else if(!sb&&['profile','users','friends','admin'].includes(p))[title,html]=['Нужна база','<div class="panel">Заполни js/config.js по инструкции README.</div>'];

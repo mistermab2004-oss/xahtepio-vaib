@@ -21,7 +21,7 @@ async function editStyle(){const s=me.style||{},d=await q(sb.from('decor').selec
   for(const k in KINDS){const up=await upload(v[k+'_f']),val=up||(v[k]==='none'?'':d.find(x=>x.id==v[k])?.data.u);if(val===undefined)continue;if(k==='avatar')avatar=val||null;else n[k]=val}
   if(v.save)await q(sb.from('decor').insert({kind:'set',name:v.save,data:Object.fromEntries(['glow','color',...Object.keys(KINDS)].filter(k=>n[k]).map(k=>[k,n[k]]))}));
   await q(sb.from('profiles').update({style:n,avatar}).eq('id',me.id));await load()});
- const b=$('delset');if(b)b.onclick=async()=>{const id=$('setsel').value;if(!id)return toast('Сначала выбери набор в списке');if(!confirm('Удалить этот набор?'))return;await q(sb.from('decor').delete().eq('id',id));toast('Набор удалён');editStyle()}}
+ const b=$('delset');if(b)b.onclick=async()=>{const id=$('setsel').value;if(!id)return toast('Сначала выбери набор в списке');if(!await ask('Удалить этот набор?'))return;await q(sb.from('decor').delete().eq('id',id));toast('Набор удалён');editStyle()}}
 async function decorMenu(){if(role()!=='god')return;const d=await q(sb.from('decor').select().or('site.eq.true,owner.eq.'+me.id));
  modal(`<h2>🎨 Украшения сайта</h2><p class="muted">Здесь всё для всех и ваше личное.</p><form id="dec" class="formgrid">${sel('kind','Что загружаем',KINDS)}${inp('name','Название','','required maxlength="40"')}${file('f')}<button class="btn primary">Загрузить</button></form>${btn('💾 Мой текущий стиль → набор для всех','siteset')}${d.map(x=>`<div class="row notice">${x.data.u?`<img class="pbadge" src="${pic(x.data.u)}">`:''}${esc(x.name)} <span class="muted">${KINDS[x.kind]||(x.kind==='emoji'?'Эмодзи':'Набор')} · ${x.site?'для всех':'мой'}</span>${btn('✕','decdel:'+x.id,'danger')}</div>`).join('')}`);
  $('dec').onsubmit=async e=>{e.preventDefault();const f=e.target;if(f.busy)return;f.busy=true;const u=await upload(f.f.files[0]);if(u){await q(sb.from('decor').insert({kind:f.kind.value,name:f.elements.name.value,data:{u},site:true}));return decorMenu()}f.busy=false}}
@@ -33,7 +33,7 @@ const prevAction=action;action=async(name,arg)=>{
   if(name==='style')return editStyle();
   if(role()!=='god')return;
   if(name==='decdel')await q(sb.from('decor').delete().eq('id',arg));
-  if(name==='siteset'){const t=prompt('Название набора');if(!t)return;await q(sb.from('decor').insert({kind:'set',name:t.slice(0,40),data:me.style||{},site:true}))}
+  if(name==='siteset'){const t=await askText('Название набора');if(!t)return;await q(sb.from('decor').insert({kind:'set',name:t.slice(0,40),data:me.style||{},site:true}))}
   return decorMenu()}
  if(name==='approve'&&x)return choose('В какой список?',places(),(cat,sub)=>q(sb.from('items').update({cat,sub,pending:false,type:cat==='reactions'?'reaction':x.type}).eq('id',arg)));
  if(name==='send'&&x)return choose('Куда отправить?',places().filter(([,c,s])=>['passed','unpassed','party','debts'].includes(c)&&!(c===x.cat&&s===(x.sub||''))),(c,s)=>q(sb.rpc('move_item',{i:arg,c,s})));

@@ -108,3 +108,15 @@ body:has(#ytbox:not([hidden])) .toast{bottom:16px}
 body:has(#ytbox:not([hidden])) .layout{padding-bottom:0}
 @media(max-width:600px){#ytslot #ytbox.big{position:fixed;top:80px;right:6vw}}
 .plrow{display:flex;gap:8px;align-items:center}.plrow a{flex:1;min-width:0}
+.plside{display:flex;flex-direction:column;gap:4px}.plside .btn{width:30px;height:30px;min-height:0;padding:0;font-size:12px}
+#cinema{position:fixed;inset:0;z-index:80;background:#000d;display:flex;align-items:center;justify-content:center;padding:12px}
+.cinbox{width:min(1200px,100%);height:min(720px,100%);background:#12161f;border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+.cinbar{display:flex;gap:6px;align-items:center;padding:8px}.cinbar b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.cinmain{flex:1;min-height:0;display:flex}#cinscreen{flex:1;min-width:0;background:#000}#cinscreen iframe{width:100%;height:100%;border:0}
+#cinlist{width:320px;overflow:auto;padding:6px}.cinrow{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px;border-radius:8px;cursor:pointer;font-size:12px}.cinrow.on{background:#e9474e55}.cinrow .plmini{width:90px;flex:0 0 90px}
+@media(max-width:700px){.cinmain{flex-direction:column}#cinscreen{flex:0 0 56vw}#cinlist{width:100%;flex:1;min-height:0}}
+.askback{position:fixed;inset:0;z-index:100;background:#000b;display:flex;align-items:center;justify-content:center;padding:16px}
+.askbox{width:min(420px,100%);background:#171d29;border:2px solid #e9474e;border-radius:18px;padding:20px;box-shadow:0 0 40px #e9474e66;text-align:center}.askbox input{width:100%;margin-bottom:12px}.askbox .row{justify-content:center}
+.drag{position:absolute;left:8px;bottom:8px;z-index:5;width:30px;height:30px;border-radius:8px;border:1px solid #fff5;background:#000b;color:#fff;cursor:grab;touch-action:none}
+.plrow .drag{position:static;flex:0 0 30px}.dragging{opacity:.4}.dropon{outline:3px dashed #ff9f43;outline-offset:2px}
+.card.pl .drag{bottom:44px}textarea{width:100%}

@@ -27,7 +27,7 @@ const box=(n,on,l)=>`<label class="row"><input type="checkbox" class="chk" name=
 function buttonForm(b){const l=places();form('Кнопка',inp('n','Название',b?.n,'required maxlength="20"')+'<p class="muted">Куда отправлять (если отмечено несколько, появится выбор)</p>'+l.map(([t,c,s],i)=>box('p'+i,b?.to.some(p=>p.c===c&&p.s===s),t)).join(''),async d=>{const to=l.filter((_,i)=>('p'+i)in d).map(([,c,s])=>({c,s}));if(!to.length)return toast('Отметь хотя бы один список');const n={id:b?.id||'x'+Date.now(),n:d.n,to};await saveBtns(b?myBtns().map(v=>v.id===b.id?n:v):[...myBtns(),n])})}
 async function manage(arg){const[op,ck,sk]=arg.split('.'),c=tree.find(c=>c.k===ck);
  if(op==='bnew')return buttonForm();if(op==='bedit')return buttonForm(myBtns().find(b=>b.id===ck));
- if(op==='bdel'){if(confirm('Удалить кнопку?'))await saveBtns(myBtns().filter(b=>b.id!==ck));return}
+ if(op==='bdel'){if(await ask('Удалить кнопку?'))await saveBtns(myBtns().filter(b=>b.id!==ck));return}
  if(!c||(!sk&&!isGod()))return;
  if(op==='up'||op==='down'){const d=op==='up'?-1:1;if(sk){const e=Object.entries(c.s);c.s=Object.fromEntries(shift(e,e.findIndex(v=>v[0]===sk),d));c.o=Object.keys(c.s)}else shift(tree,tree.indexOf(c),d);return save()}
  if(op==='ren'){const t=sk?c.s[sk]:c;return form('Новое название',inp('n','Название',t.n,'required maxlength="30"'),async d=>{t.n=d.n;await save()})}
@@ -67,7 +67,7 @@ addEventListener('pointerdown',()=>{if(ytOn&&wantPlay&&yt?.playVideo)yt.playVide
 let shown='';
 function soundMenu(which=arch){const m=cfg.music||{},l=m[which]||[];
  const put=async v=>{await q(sb.from('settings').upsert({key:'music',value:v}));cfg.music=v;shown='';await route();soundMenu(which)};
- modal(`<h2>🎵 Саундтрек</h2><div class="row">${[['hunter',ARCH.hunter.name],['mab',ARCH.mab.name],['default','Стандартная']].map(([k,n])=>`<button class="btn ${k===which?'primary':''}" data-w="${k}">${n}</button>`).join('')}</div>${l.map((t,i)=>`<div class="notice row">${i+1}. ${esc(t.n)} <button class="btn" data-up="${i}">↑</button><button class="btn danger" data-rm="${i}">✕</button></div>`).join('')||'<p class="muted">Пусто: играет стандартная.</p>'}<form class="formgrid" id="snd">${inp('n','Название','','maxlength="60"')}${inp('u','Ссылка: YouTube или прямой аудиофайл','','type="url"')}<label class="label">или файл<input type="file" name="f" accept="audio/*"></label><button class="btn primary">Добавить</button></form>${sel('mode','Переход между архивами',{finish:'Доиграть трек, потом сменить',fade:'Плавное затухание',tape:'Ускорение, как перемотка'},m.mode||'finish')}`);
+ modal(`<h2>🎵 Саундтрек</h2><div class="row">${[...Object.entries(ARCH).map(([k,v])=>[k,esc(v.name)]),['default','Стандартная']].map(([k,n])=>`<button class="btn ${k===which?'primary':''}" data-w="${k}">${n}</button>`).join('')}</div>${l.map((t,i)=>`<div class="notice row">${i+1}. ${esc(t.n)} <button class="btn" data-up="${i}">↑</button><button class="btn danger" data-rm="${i}">✕</button></div>`).join('')||'<p class="muted">Пусто: играет стандартная.</p>'}<form class="formgrid" id="snd">${inp('n','Название','','maxlength="60"')}${inp('u','Ссылка: YouTube или прямой аудиофайл','','type="url"')}<label class="label">или файл<input type="file" name="f" accept="audio/*"></label><button class="btn primary">Добавить</button></form>${sel('mode','Переход между архивами',{finish:'Доиграть трек, потом сменить',fade:'Плавное затухание',tape:'Ускорение, как перемотка'},m.mode||'finish')}`);
  $('modal').querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>soundMenu(b.dataset.w));
  $('modal').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>put({...m,[which]:l.filter((_,i)=>i!=b.dataset.rm)}));
  $('modal').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>put({...m,[which]:shift([...l],+b.dataset.up,-1)}));
@@ -95,7 +95,7 @@ const card1=card;card=x=>{const h=card1(x),l=x.list;if(!l?.length)return h;
  return h.replace('<article class="card">','<article class="card pl">').replace('<div class="cardbody">',()=>strip+'<div class="cardbody">')};
 const act1=action;action=async(name,arg)=>{
  if(name==='list'){const x=items.find(i=>i.id===arg);if(!x)return;
-  return modal(`<h2>📚 ${esc(x.title)}</h2><p class="muted">${x.list?.length||0} видео</p><div class="pllist">${(x.list||[]).map((v,i)=>`<div class="plrow"><a href="${url(v.u)}" target="_blank" rel="noopener">${img(thumb(v.u),'plthumb')}<span><b>${i+1}.</b> ${esc(v.t)}</span></a>${edit()?btn('✕','rmvid:'+arg+'.'+i,'danger'):''}</div>`).join('')}</div>${edit()?btn('＋ Добавить видео','addvid:'+arg,'primary'):''}`)}
+  return modal(`<h2>📚 ${esc(x.title)}</h2><p class="muted">${x.list?.length||0} видео</p><div class="pllist">${(x.list||[]).map((v,i)=>`<div class="plrow"><a href="${url(v.u)}" target="_blank" rel="noopener">${img(thumb(v.u),'plthumb')}<span><b>${i+1}.</b> ${esc(v.t)}</span></a>${['god','hunterio'].includes(role())?btn('✕','rmvid:'+arg+'.'+i,'danger'):''}</div>`).join('')}</div>${edit()?btn('＋ Добавить видео','addvid:'+arg,'primary'):''}`)}
  await act1(name,arg);
  if(name==='merge'||name==='addvid'){const boxes=[...$('modal').querySelectorAll('form input[type=checkbox]')];if(!boxes.length)return;
   boxes[0].closest('label').insertAdjacentHTML('beforebegin','<div class="row plpick"><input id="plq" placeholder="Поиск по названию"><button type="button" class="btn" id="plall">☑ Выделить все</button><span class="muted" id="plcount">Выбрано: 0</span></div>');
@@ -123,7 +123,7 @@ const act2=action;action=async(name,arg)=>{
  if(name==='plmode'){if(!isGod())return;const[ck,sk]=arg.split('.'),n=node_(ck,sk);if(!n)return;
   return form('Плейлист из ссылки',sel('pl','Кнопка в редактировании карточки (видит только Бог)',PL,n.pl||'off'),async d=>{n.pl=d.pl;await save()})}
  if(name==='mkpl'){const x=items.find(i=>i.id===arg),list=x?.yt?.match(/[?&]list=([\w-]+)/)?.[1];if(!isGod()||!list)return;
-  const key=localStorage.getItem('yt-key')||prompt('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);toast('Собираю плейлист…');
+  const key=localStorage.getItem('yt-key')||await askText('Ключ YouTube Data API v3');if(!key)return;localStorage.setItem('yt-key',key);toast('Собираю плейлист…');
   let v;try{v=await videosOf(list,key)}catch(e){return toast(e.message)}if(!v.length)return toast('В плейлисте не нашлось видео');
   const gone=new Set(cfg['cats:skip-'+arg]||[]),old=x.list||[],all_=uniq([...old,...v.filter(i=>!gone.has(i.u))]),added=all_.length-old.length;
   await q(sb.from('items').update({list:all_,poster:x.poster||thumb(v[0].u)}).eq('id',arg));closeModal();await load();toast(old.length?'Добавлено новых видео: '+added:'Плейлист готов: '+all_.length+' видео');return route()}
@@ -139,7 +139,7 @@ const lib1=PAGES.lib;PAGES.lib=cat=>{const[t,h]=lib1(cat),n=FIXABLE.includes(cat
  return[t,n?h.replace('<div class="toolbar">',()=>'<div class="toolbar">'+btn('🔧 Починить ссылки ('+n+')','fixlinks:'+cat)):h]};
 const act3=action;action=async(name,arg)=>{
  if(name!=='fixlinks')return act3(name,arg);
- if(!isGod()||window.fixing)return;if(!FIXABLE.includes(arg))return;const l=misplaced(arg);if(!l.length||!confirm('Перенести ссылки в поле YouTube у карточек: '+l.length+'?'))return;
+ if(!isGod()||window.fixing)return;if(!FIXABLE.includes(arg))return;const l=misplaced(arg);if(!l.length||!await ask('Перенести ссылки в поле YouTube у карточек: '+l.length+'?'))return;
  window.fixing=true;try{for(const x of l)await q(sb.from('items').update({yt:x.link,link:''}).eq('id',x.id));toast('Исправлено: '+l.length);await load();route()}finally{window.fixing=false}};
 
 // Правила статусов отдельно для категории и подкатегории
@@ -155,8 +155,8 @@ const act4=action;action=async(name,arg)=>{
 // Удалить одно видео из плейлиста
 const act5=action;action=async(name,arg)=>{
  if(name!=='rmvid')return act5(name,arg);
- const[id,i]=arg.split('.'),x=items.find(v=>v.id===id),v=x?.list?.[+i];if(!edit()||!v||window.removing)return;
- if(!confirm('Убрать из плейлиста: '+v.t+'?'))return;window.removing=true;
+ const[id,i]=arg.split('.'),x=items.find(v=>v.id===id),v=x?.list?.[+i];if(!['god','hunterio'].includes(role())||!v||window.removing)return;
+ if(!await ask('Убрать из плейлиста: '+v.t+'?'))return;window.removing=true;
  try{const top=$('modal').querySelector('.pllist')?.scrollTop||0,rest=x.list.filter(e=>e.u!==v.u),add=async(k,u)=>q(sb.from('settings').upsert({key:k,value:[...new Set([...(cfg[k]||[]),u])]}));
   await q(sb.from('items').update({list:rest.length?rest:null}).eq('id',id));
   await add('cats:skip-'+id,v.u);await add('cats:split-'+arch,v.u);await load();await route();
