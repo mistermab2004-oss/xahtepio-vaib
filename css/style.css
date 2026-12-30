@@ -120,3 +120,4 @@ body:has(#ytbox:not([hidden])) .layout{padding-bottom:0}
 .drag{position:absolute;left:8px;bottom:8px;z-index:5;width:30px;height:30px;border-radius:8px;border:1px solid #fff5;background:#000b;color:#fff;cursor:grab;touch-action:none}
 .plrow .drag{position:static;flex:0 0 30px}.dragging{opacity:.4}.dropon{outline:3px dashed #ff9f43;outline-offset:2px}
 .card.pl .drag{bottom:44px}textarea{width:100%}
+.plbar{position:sticky;bottom:-20px;background:#171d29;padding:10px 0}#pown,#pyt{max-height:34vh}

@@ -60,3 +60,25 @@ function siteMenu(tab='statuses'){const st=(cfg.statuses?.length?cfg.statuses:ST
 const route8=route;route=async()=>{await route8();
  $('profileMenu').insertAdjacentHTML('beforeend',(ARCH[arch]?.yt||[]).map(h=>`<a href="https://www.youtube.com/@${encodeURIComponent(h)}" target="_blank" rel="noopener">📺 @${esc(h)}</a>`).join('')+(role()==='god'?btn('🛠 Настройки сайта','site'):''))};
 load().then(()=>route());
+
+// Плейлист из любой карточки + поиск по YouTube прямо в окне добавления
+function videoPicker(x){const has=new Set((x.list||[]).map(v=>v.u)),found=new Map();
+ const own=items.filter(i=>i.id!==x.id&&!i.list?.length&&playable(watchUrl(i))&&!has.has(watchUrl(i)));
+ const row=(u,t,note='')=>`<label class="plrow pick"><input type="checkbox" class="chk" value="${esc(u)}" data-t="${esc(t)}">${img(thumb(u),'plthumb')}<span>${esc(t)} <small class="muted">${esc(note)}</small></span></label>`;
+ modal(`<h2>📚 ${esc(x.title)}</h2><h4>По ссылке</h4><div class="formgrid">${inp('pt','Название видео')}${inp('pu','Ссылка (YouTube, VK)','','type="url"')}</div>
+ <h4>Найти на YouTube</h4><div class="formgrid">${sel('ch','Канал',Object.fromEntries([...ARCH[arch].yt.map(h=>[h,'@'+esc(h)]),['','другой канал']]),ARCH[arch].yt[0]||'')}${inp('other','Другой канал: @имя')}${inp('word','Слово в названии',x.title)}<button type="button" class="btn" id="pgo">🔎 Искать</button></div><div class="pllist" id="pyt"></div>
+ <h4>Из карточек сайта</h4><input id="pflt" placeholder="Поиск по названию"><div class="pllist" id="pown">${own.map(i=>row(watchUrl(i),i.title,'карточка')).join('')||'<p class="muted">Нет карточек с видео</p>'}</div>
+ <div class="row plbar"><button type="button" class="btn" id="pall">☑ Выделить все найденные</button><button type="button" class="btn primary" id="psave">Добавить в плейлист</button></div>`);
+ const m=$('modal'),val=n=>m.querySelector(`[name=${n}]`).value.trim();
+ $('pflt').oninput=e=>$('pown').querySelectorAll('.pick').forEach(l=>l.hidden=!l.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+ $('pgo').onclick=async()=>{const h=val('ch')||(val('other').match(/@?([^/?@\s]+)\/?$/)?.[1]||'');if(!h)return toast('Укажи канал');$('pyt').textContent='Ищу…';
+  try{const w=val('word').toLowerCase(),l=(await channelVideos(h)).filter(v=>v.t.toLowerCase().includes(w)&&!has.has(v.u));$('pyt').innerHTML=l.map(v=>row(v.u,v.t)).join('')||'<p class="muted">Ничего не нашлось. Сократи слово или очисти его.</p>'}catch(e){$('pyt').textContent=e.message}};
+ $('pall').onclick=()=>{const b=[...($('pyt').querySelector('.chk')?$('pyt'):$('pown')).querySelectorAll('.pick:not([hidden]) .chk')],on=!b.every(v=>v.checked);b.forEach(v=>v.checked=on)};
+ $('psave').onclick=async e=>{const add=[...m.querySelectorAll('.pick .chk:checked')].map(b=>({t:b.dataset.t,u:b.value})),u=val('pu');if(u)add.unshift({t:val('pt')||'Видео',u});if(!add.length)return toast('Отметь видео или вставь ссылку');
+  e.target.disabled=true;const first=!x.list?.length&&playable(watchUrl(x))?[{t:x.title,u:watchUrl(x)}]:[],list=uniq([...(x.list||[]),...first,...add]);
+  await q(sb.from('items').update({list,poster:x.poster||thumb(list[0].u)}).eq('id',x.id));await load();await route();toast('В плейлисте видео: '+list.length);await action('list',x.id)}}
+const act9=action;action=async(name,arg)=>{const x=items.find(i=>i.id===arg);
+ if(name==='addvid'||name==='topl')return edit()&&x&&videoPicker(x);
+ await act9(name,arg);
+ if(name==='edit'&&x&&edit()){const f=$('modal').querySelector('form');if(!f)return;f.querySelector('[data-a^="topl:"]')?.remove();
+  f.insertAdjacentHTML('afterbegin',btn(x.list?.length?'＋ Добавить видео в плейлист':'📚 Сделать плейлист','addvid:'+arg,'primary').replace('<button','<button type="button"'))}};
