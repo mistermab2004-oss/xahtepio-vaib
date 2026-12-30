@@ -82,3 +82,6 @@ const act9=action;action=async(name,arg)=>{const x=items.find(i=>i.id===arg);
  await act9(name,arg);
  if(name==='edit'&&x&&edit()){const f=$('modal').querySelector('form');if(!f)return;f.querySelector('[data-a^="topl:"]')?.remove();
   f.insertAdjacentHTML('afterbegin',btn(x.list?.length?'＋ Добавить видео в плейлист':'📚 Сделать плейлист','addvid:'+arg,'primary').replace('<button','<button type="button"'))}};
+// Номер версии внизу меню профиля: видно, дошло ли обновление
+const route9=route;route=async()=>{await route9();$('profileMenu').insertAdjacentHTML('beforeend','<div class="muted" style="padding:8px 10px">Версия 23</div>')};
+load().then(()=>route());
