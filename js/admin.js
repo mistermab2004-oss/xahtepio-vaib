@@ -83,5 +83,16 @@ const act9=action;action=async(name,arg)=>{const x=items.find(i=>i.id===arg);
  if(name==='edit'&&x&&edit()){const f=$('modal').querySelector('form');if(!f)return;f.querySelector('[data-a^="topl:"]')?.remove();
   f.insertAdjacentHTML('afterbegin',btn(x.list?.length?'＋ Добавить видео в плейлист':'📚 Сделать плейлист','addvid:'+arg,'primary').replace('<button','<button type="button"'))}};
 // Номер версии внизу меню профиля: видно, дошло ли обновление
-const route9=route;route=async()=>{await route9();$('profileMenu').insertAdjacentHTML('beforeend','<div class="muted" style="padding:8px 10px">Версия 23</div>')};
+const route9=route;route=async()=>{await route9();$('profileMenu').insertAdjacentHTML('beforeend','<div class="muted" style="padding:8px 10px">Версия 24</div>')};
+load().then(()=>route());
+// Ссылка на конкретный архив
+const archLink=()=>location.origin+location.pathname.replace(/index\.html$/,'')+'?a='+encodeURIComponent(arch);
+const act10=action;action=async(name,arg)=>{
+ if(name!=='share')return act10(name,arg);
+ const link=archLink();try{await navigator.clipboard.writeText(link);toast('Ссылка скопирована: '+link)}catch(e){await askText('Скопируй ссылку на архив',link)}};
+const route10=route;route=async()=>{await route10();
+ // адрес всегда показывает открытый архив, поэтому его можно копировать из строки браузера
+ history.replaceState(null,'','?a='+encodeURIComponent(arch)+location.hash);localStorage.setItem('hv-arch',arch);
+ $('archPanel').insertAdjacentHTML('beforeend',btn('🔗 Ссылка','share'));
+ $('profileMenu').insertAdjacentHTML('beforeend',btn('🔗 Ссылка на этот архив','share'))};
 load().then(()=>route());
