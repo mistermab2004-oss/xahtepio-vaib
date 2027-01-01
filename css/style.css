@@ -121,3 +121,5 @@ body:has(#ytbox:not([hidden])) .layout{padding-bottom:0}
 .plrow .drag{position:static;flex:0 0 30px}.dragging{opacity:.4}.dropon{outline:3px dashed #ff9f43;outline-offset:2px}
 .card.pl .drag{bottom:44px}textarea{width:100%}
 .plbar{position:sticky;bottom:-20px;background:#171d29;padding:10px 0}#pown,#pyt{max-height:34vh}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.photos button{padding:0;border:0;background:#0005;border-radius:10px;overflow:hidden;cursor:pointer;aspect-ratio:1}.photos img{width:100%;height:100%;object-fit:cover}
+#viewer{position:fixed;inset:0;z-index:90;background:#000f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:10px}#viewer>img{max-width:100%;flex:1;min-height:0;object-fit:contain}#viewer p{margin:0;max-height:18vh;overflow:auto;text-align:center;white-space:pre-wrap}#viewer .row{justify-content:center}

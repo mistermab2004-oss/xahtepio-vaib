@@ -54,9 +54,9 @@ function siteMenu(tab='statuses'){const st=(cfg.statuses?.length?cfg.statuses:ST
    const v=roles[id]||{};return form('Роль',inp('name','Название',v.name,'required maxlength="20"')+sel('base','Права как у…',{hunterio:'Хантерио: всё, кроме аккаунтов',mudon:'Мудона: редактор',bread:'Хлеба: пользователь',leps:'Лепса: только смотреть и советовать'},v.base||'bread')+'<label class="label">Мини-иконка<input type="file" name="file" accept="image/*"></label>',async d=>put('roles',{...roles,[id||'r'+Date.now()]:{name:d.name,base:d.base,icon:await picture(d.file,64)||v.icon||''}}))}
   const saved=cfg.archives||{};
   if(op==='del'){if(!await ask('Убрать архив? Его карточки останутся в базе.'))return;const a={...saved};delete a[id];await put('archives',a);return siteMenu(tab)}
-  const v=ARCH[id]||{yt:[]};return form(id?'Архив':'Новый архив',inp('name','Название',v.name,'required maxlength="30"')+'<label class="label">Логотип<input type="file" name="logo" accept="image/*"></label><label class="label">Иконка вкладки<input type="file" name="icon" accept="image/*"></label>'+`<label class="label">Каналы YouTube: по одному в строке (@имя или ссылка с @)<textarea name="yt" rows="4">${esc(v.yt.map(h=>'@'+h).join('\n'))}</textarea></label>`,async d=>{
+  const v=ARCH[id]||{yt:[]};return form(id?'Архив':'Новый архив',inp('name','Название',v.name,'required maxlength="30"')+'<label class="label">Логотип<input type="file" name="logo" accept="image/*"></label><label class="label">Иконка вкладки<input type="file" name="icon" accept="image/*"></label>'+`<label class="label">Каналы YouTube: по одному в строке (@имя или ссылка с @)<textarea name="yt" rows="4">${esc(v.yt.map(h=>'@'+h).join('\n'))}</textarea></label><label class="label">Группы VK: по одной ссылке в строке<textarea name="vk" rows="2">${esc((v.vk||[]).join('\n'))}</textarea></label>`,async d=>{
    const yt=d.yt.split(/\s+/).map(s=>decodeURIComponent(s.match(/@([^/?\s]+)/)?.[1]||'')).filter(Boolean);
-   await put('archives',{...saved,[id||'a'+Date.now()]:{name:d.name,yt,logo:await upload(d.logo)||v.logo||'logo',icon:await upload(d.icon)||v.icon||'site-icon'}})})})}
+   await put('archives',{...saved,[id||'a'+Date.now()]:{name:d.name,yt,vk:d.vk.split(/\s+/).map(s=>s.replace(/^https?:\/\/(m\.)?vk\.(com|ru)\//,'').replace(/[\/?#].*$/,'')).filter(Boolean),logo:await upload(d.logo)||v.logo||'logo',icon:await upload(d.icon)||v.icon||'site-icon'}})})})}
 const route8=route;route=async()=>{await route8();
  $('profileMenu').insertAdjacentHTML('beforeend',(ARCH[arch]?.yt||[]).map(h=>`<a href="https://www.youtube.com/@${encodeURIComponent(h)}" target="_blank" rel="noopener">📺 @${esc(h)}</a>`).join('')+(role()==='god'?btn('🛠 Настройки сайта','site'):''))};
 load().then(()=>route());
@@ -83,7 +83,7 @@ const act9=action;action=async(name,arg)=>{const x=items.find(i=>i.id===arg);
  if(name==='edit'&&x&&edit()){const f=$('modal').querySelector('form');if(!f)return;f.querySelector('[data-a^="topl:"]')?.remove();
   f.insertAdjacentHTML('afterbegin',btn(x.list?.length?'＋ Добавить видео в плейлист':'📚 Сделать плейлист','addvid:'+arg,'primary').replace('<button','<button type="button"'))}};
 // Номер версии внизу меню профиля: видно, дошло ли обновление
-const route9=route;route=async()=>{await route9();$('profileMenu').insertAdjacentHTML('beforeend','<div class="muted" style="padding:8px 10px">Версия 24</div>')};
+const route9=route;route=async()=>{await route9();$('profileMenu').insertAdjacentHTML('beforeend','<div class="muted" style="padding:8px 10px">Версия 25</div>')};
 load().then(()=>route());
 // Ссылка на конкретный архив
 const archLink=()=>location.origin+location.pathname.replace(/index\.html$/,'')+'?a='+encodeURIComponent(arch);
